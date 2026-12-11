@@ -43,6 +43,10 @@ async function  getCourses() {
         .select({
             id: DbCoursetable.id,
             name: DbCoursetable.name,
+            // For the gift icon beside the name: free courses are the ones
+            // open to everybody on /clases-gratuitas, and the list is where an
+            // admin needs to tell them apart at a glance.
+            freeContent: DbCoursetable.freeContent,
             sectionsCount: countDistinct(CourseSectionTable.id),
             lessonsCount: countDistinct(LessonTable.id),
             studentsCount: countDistinct(UserCourseAccessTable.userId),

@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatPlural } from "@/lib/formatters"
-import { Trash2Icon } from "lucide-react"
+import { GiftIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
 import { deleteCourse } from "../actions/courses"
 import { ActionButton } from "@/components/ActionButton"
@@ -12,6 +12,7 @@ export function CourseTable({
   courses: {
     id: string
     name: string
+    freeContent: boolean
     sectionsCount: number
     lessonsCount: number
     studentsCount: number
@@ -33,7 +34,24 @@ export function CourseTable({
                 <TableRow key={course.id}>
                     <TableCell>
                         <div className="flex flex-col gap-1">
-                            <div className="font-bold">{course.name}</div>
+                            <div className="flex items-center gap-2 font-bold">
+                                {course.name}
+                                {/* Marks a course ticked "contenido gratis":
+                                    open to everybody on /clases-gratuitas
+                                    instead of sold. `title` names it on
+                                    hover; the hidden text says it to a
+                                    screen reader, which ignores both the
+                                    icon and the tooltip. */}
+                                {course.freeContent && (
+                                    <span
+                                        title="Curso gratis"
+                                        className="inline-flex shrink-0 items-center text-emerald-600"
+                                    >
+                                        <GiftIcon className="size-4" aria-hidden />
+                                        <span className="sr-only">(curso gratis)</span>
+                                    </span>
+                                )}
+                            </div>
                             <div className="text-muted-foreground">
                                 {formatPlural(course.sectionsCount, {
                                     singular: "clase",
