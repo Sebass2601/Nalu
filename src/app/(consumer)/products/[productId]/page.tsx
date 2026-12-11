@@ -20,9 +20,11 @@ import { getCourseSectionCourseTag } from "@/app/features/CourseSections/db/cach
 import { getLessonCourseTag } from "@/app/features/lessons/db/cache/lessons";
 import { ProductPrice } from "@/app/features/products/components/ProductPrice";
 import {
+    PreviewLabel,
     ProductCallToAction,
     ProductCallToActionSkeleton,
 } from "@/app/features/purchases/components/ProductCallToAction";
+import { coursePreviewHref } from "@/app/features/products/lib/coursePreviewLink";
 import { PlaqueButton } from "@/components/ui/PlaqueButton";
 import { BackLink } from "@/components/ui/BackToHomeLink";
 import { formatPlural } from "@/lib/formatters";
@@ -110,8 +112,15 @@ async function ProductDetails({
 
     if (product == null) return notFound();
 
-    const courseCount = product.courses.length;
-    const lessonCount = sumBy(product.courses, course =>
+    // Each course with where its preview starts — the first lesson marked
+    // "Vista previa", or null when it has none. Worked out once here, from the
+    // same cached syllabus the cards draw, for both places that offer it.
+    const courses = product.courses.map(course => ({
+        ...course,
+        previewHref: coursePreviewHref(course),
+    }));
+    const courseCount = courses.length;
+    const lessonCount = sumBy(courses, course =>
         sumBy(course.courseSections, section => section.lessons.length)
     );
 
@@ -162,13 +171,16 @@ async function ProductDetails({
                     <Suspense
                         fallback={
                             <ProductCallToActionSkeleton
-                                withCourseLink={courseCount === 1}
+                                withCourseLink={
+                                    courseCount === 1 &&
+                                    courses[0].previewHref != null
+                                }
                             />
                         }
                     >
                         <ProductCallToAction
                             productId={product.id}
-                            courses={product.courses}
+                            courses={courses}
                         />
                     </Suspense>
                 </div>
@@ -194,16 +206,18 @@ async function ProductDetails({
                         courseCount > 1 ? "lg:grid-cols-2" : ""
                     }`}
                 >
-                    {product.courses.map(course => (
+                    {courses.map(course => (
                         <CourseSyllabus
                             key={course.id}
                             course={course}
-                            // A single course has its "Ver curso" beside
-                            // "Comprar ahora" already, and one page offering
-                            // the same course twice is what moving it there
+                            previewHref={course.previewHref}
+                            // A single course has its buttons beside "Comprar
+                            // ahora" already — the preview for a visitor, "Ir
+                            // al curso" for an owner — and one page offering
+                            // the same course twice is what moving them there
                             // was meant to stop. With several courses the
-                            // panel's own button is the only way in, since the
-                            // control above cannot answer "which one".
+                            // panel's own buttons are the only way in, since
+                            // the control above cannot answer "which one".
                             showCourseLink={courseCount > 1}
                         />
                     ))}
@@ -284,9 +298,12 @@ function ContentSummary({ summary }: { summary: string | null }) {
 // lessons — and, where it is the only way in, a link to the course itself.
 function CourseSyllabus({
     course,
+    previewHref,
     showCourseLink,
 }: {
     course: ProductCourse;
+    // The course's first "Vista previa" lesson, or null if it has none.
+    previewHref: string | null;
     showCourseLink: boolean;
 }) {
     const lessonCount = sumBy(
@@ -318,10 +335,25 @@ function CourseSyllabus({
                 nothing here depends on the session, and the whole card stays
                 cached data rendered in one pass. */}
             {showCourseLink && (
-                <div className="mt-4">
+                // `flex-wrap` so the pair stacks on a narrow card instead of
+                // squeezing. The preview is the secondary plaque, as it is
+                // beside "Comprar ahora" on a single-course page, and is shown
+                // to everyone like "Ver curso" is: an owner gains nothing from
+                // it, but hiding it would make this card wait on the session.
+                <div className="mt-4 flex flex-wrap gap-3">
                     <PlaqueButton href={`/courses/${course.id}`} size="sm">
                         Ver curso
                     </PlaqueButton>
+                    {previewHref != null && (
+                        <PlaqueButton
+                            href={previewHref}
+                            size="sm"
+                            variant="secondary"
+                            boldOutline
+                        >
+                            <PreviewLabel />
+                        </PlaqueButton>
+                    )}
                 </div>
             )}
 

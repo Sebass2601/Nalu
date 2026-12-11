@@ -30,9 +30,11 @@ export async function ProductCallToAction({
     courses,
 }: {
     productId: string;
-    // Only the count and, for a lone course, its id — the names are the
-    // syllabus cards' business, not this component's.
-    courses: { id: string }[];
+    // Only the count and, for a lone course, its id and where its preview
+    // starts — the names are the syllabus cards' business, not this
+    // component's. `previewHref` is null for a course with no preview lesson
+    // (see `coursePreviewHref`).
+    courses: { id: string; previewHref: string | null }[];
 }) {
     const { userId } = await getCurrentUser();
 
@@ -54,10 +56,14 @@ export async function ProductCallToAction({
         // to tell which one the page is asking for — the same rule CheckoutButton
         // states for the upgrade offer, and the same reason.
         //
-        // Worded as the offer it is to someone who has not bought the course:
-        // the first class can be watched for free. An owner never reaches this
-        // branch, and gets "Ir al curso" below instead.
-        if (courses.length === 1) {
+        // Worded as the offer it is to someone who has not bought the course,
+        // and it goes straight to the first lesson marked "Vista previa"
+        // rather than to the course's overview, where everything else would
+        // answer with a lock. A course with no preview lesson gets no second
+        // button at all. An owner never reaches this branch, and gets "Ir al
+        // curso" below instead.
+        const previewHref = courses.length === 1 ? courses[0].previewHref : null;
+        if (previewHref != null) {
             return (
                 // Reversed while stacked, so on a phone the free class sits above
                 // the buy button. Beside it from `sm` up, in reading order:
@@ -70,7 +76,7 @@ export async function ProductCallToAction({
                 <div className="flex w-full flex-col-reverse gap-4 sm:w-auto sm:flex-row sm:items-start">
                     <CheckoutButton productId={productId} />
                     <PlaqueButton
-                        href={`/courses/${courses[0].id}`}
+                        href={previewHref}
                         variant="secondary"
                         boldOutline
                         // Matching the buy button's own width rule, or the two
@@ -78,15 +84,7 @@ export async function ProductCallToAction({
                         // they sit directly on top of one another.
                         className="w-full sm:w-auto"
                     >
-                        {/* Too long for a phone at the plaque's usual spacing:
-                            at 0.2em it needs about 315px and a 360px screen
-                            leaves the label 264. Tighter spacing keeps it on
-                            one line from a 375px phone up, and below that it
-                            is allowed to wrap onto two balanced lines rather
-                            than be cut off by the plaque's edge. */}
-                        <span className="tracking-[0.1em] text-balance whitespace-normal sm:tracking-[0.2em] sm:whitespace-nowrap">
-                            Ver primera clase gratis
-                        </span>
+                        <PreviewLabel />
                     </PlaqueButton>
                 </div>
             );
@@ -133,6 +131,20 @@ export async function ProductCallToAction({
     // Somebody holding only part of the bundle does not land here: for them
     // the product is still for sale, and the buy button above is what they get.
     return null;
+}
+
+// The label of every "preview this course" plaque — here, and on each course
+// card of a product that bundles several.
+//
+// Too long for a phone at the plaque's usual spacing, so tighter spacing below
+// `sm`, and allowed to wrap onto two balanced lines on the narrowest screens
+// rather than be cut off by the plaque's edge.
+export function PreviewLabel() {
+    return (
+        <span className="tracking-widest text-balance whitespace-normal sm:tracking-[0.2em] sm:whitespace-nowrap">
+            Ver vista previa del curso
+        </span>
+    );
 }
 
 // Stands in while the checks above run. Shaped like the button it replaces and
