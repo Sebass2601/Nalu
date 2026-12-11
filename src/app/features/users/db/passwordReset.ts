@@ -1,22 +1,25 @@
 import "server-only";
 
-import { and, eq, gt, isNull, like, sql } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
 import { hash } from "bcryptjs";
 import { db } from "@/drizzle/db";
-import { UserTable, VerificationTokenTable } from "@/drizzle/schema";
+import { UserTable } from "@/drizzle/schema";
 import {
+    RESET_PREFIX,
     RESET_RESEND_COOLDOWN_MS,
     RESET_TOKEN_TTL_MS,
-    emailFromResetIdentifier,
-    generateResetToken,
-    hashResetToken,
-    resetIdentifier,
 } from "../lib/passwordReset";
+import {
+    emailFromIdentifier,
+    prefixedIdentifier,
+} from "../lib/oneTimeTokens";
+import {
+    isOneTimeTokenValid,
+    issueOneTimeToken,
+    spendOneTimeToken,
+    withdrawOneTimeToken,
+} from "./oneTimeTokens";
 import { revalidateUserCache } from "./cache/users";
-
-// Pattern matching every reset row and nothing Auth.js writes to the same
-// table. `resetIdentifier("")` is just the prefix.
-const RESET_ROWS = `${resetIdentifier("")}%`;
 
 // Issues a fresh one-time key for this address, or null when none should be
 // sent: no such account, a deleted one, or a link already sent moments ago.
@@ -36,72 +39,24 @@ export async function issuePasswordReset(email: string) {
     });
     if (user == null) return null;
 
-    const identifier = resetIdentifier(email);
-    const now = Date.now();
-
-    // A key issued within the cooldown still has more than (TTL - cooldown)
-    // left to live. Reading it off `expires` avoids a creation-time column the
-    // shared Auth.js table does not have.
-    const recent = await db.query.VerificationTokenTable.findFirst({
-        columns: { identifier: true },
-        where: and(
-            eq(VerificationTokenTable.identifier, identifier),
-            gt(
-                VerificationTokenTable.expires,
-                new Date(now + RESET_TOKEN_TTL_MS - RESET_RESEND_COOLDOWN_MS)
-            )
-        ),
+    const token = await issueOneTimeToken({
+        identifier: prefixedIdentifier(RESET_PREFIX, email),
+        ttlMs: RESET_TOKEN_TTL_MS,
+        cooldownMs: RESET_RESEND_COOLDOWN_MS,
     });
-    if (recent != null) return null;
-
-    const token = generateResetToken();
-
-    // Only the newest link works. Asking twice and then using the first email
-    // would otherwise leave the second key valid in an inbox for the next hour.
-    await db.transaction(async tx => {
-        await tx
-            .delete(VerificationTokenTable)
-            .where(eq(VerificationTokenTable.identifier, identifier));
-        await tx.insert(VerificationTokenTable).values({
-            identifier,
-            token: hashResetToken(token),
-            expires: new Date(now + RESET_TOKEN_TTL_MS),
-        });
-    });
+    if (token == null) return null;
 
     return { token, name: user.name, email: user.email };
 }
 
-// Withdraws a key that was issued but whose email never left. Without this, a
-// failed send would still trip the cooldown, and the person would be told to
-// wait for an email that is not coming.
-export async function withdrawPasswordReset(token: string) {
-    await db
-        .delete(VerificationTokenTable)
-        .where(eq(VerificationTokenTable.token, hashResetToken(token)));
-}
+export const withdrawPasswordReset = withdrawOneTimeToken;
 
-// Whether a key can still be used. For drawing the page only — the decision
-// that matters is made again, atomically, in `redeemPasswordReset`.
-export async function isPasswordResetValid(token: string) {
-    const row = await db.query.VerificationTokenTable.findFirst({
-        columns: { identifier: true },
-        where: and(
-            eq(VerificationTokenTable.token, hashResetToken(token)),
-            like(VerificationTokenTable.identifier, RESET_ROWS),
-            gt(VerificationTokenTable.expires, new Date())
-        ),
-    });
-    return row != null;
+export function isPasswordResetValid(token: string) {
+    return isOneTimeTokenValid(token, RESET_PREFIX);
 }
 
 // Spends a key and sets the new password. Returns the account's email, or null
 // if the key was unknown, expired or already used.
-//
-// Spending is a single DELETE ... RETURNING: of two requests racing with the
-// same key, exactly one gets the row back. A read-then-delete would let both
-// see it first and both succeed. It runs inside the same transaction as the
-// password write, so a failure there puts the key back rather than eating it.
 export async function redeemPasswordReset(token: string, newPassword: string) {
     // Hashed before the transaction opens: bcrypt at cost 12 takes a few
     // hundred milliseconds, and there is no reason to hold a database
@@ -109,19 +64,10 @@ export async function redeemPasswordReset(token: string, newPassword: string) {
     const passwordHash = await hash(newPassword, 12);
 
     const user = await db.transaction(async tx => {
-        const [spent] = await tx
-            .delete(VerificationTokenTable)
-            .where(
-                and(
-                    eq(VerificationTokenTable.token, hashResetToken(token)),
-                    like(VerificationTokenTable.identifier, RESET_ROWS),
-                    gt(VerificationTokenTable.expires, new Date())
-                )
-            )
-            .returning({ identifier: VerificationTokenTable.identifier });
-        if (spent == null) return null;
+        const identifier = await spendOneTimeToken(tx, token, RESET_PREFIX);
+        if (identifier == null) return null;
 
-        const email = emailFromResetIdentifier(spent.identifier);
+        const email = emailFromIdentifier(RESET_PREFIX, identifier);
         if (email == null) return null;
 
         const [user] = await tx

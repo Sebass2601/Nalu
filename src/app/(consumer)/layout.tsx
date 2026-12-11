@@ -10,6 +10,7 @@ import { UserMenu } from "@/components/ui/UserMenu";
 import { ContactWidget } from "@/components/ui/ContactWidget";
 import { LegalFooter } from "@/components/ui/LegalFooter";
 import { SamhainAnnouncement } from "@/app/features/products/components/SamhainAnnouncement";
+import { VerifyEmailReminder } from "@/app/features/users/components/VerifyEmailReminder";
 
 
 
@@ -22,6 +23,12 @@ export default function ConsumerLayout({
         <>
         <Suspense fallback={<NavbarShell />}>
             <Navbar />
+        </Suspense>
+        {/* "Confirma tu email", for signed-in members who have not yet. Its
+            own boundary because it waits on the session; no fallback, since
+            it floats over the page rather than taking room in it. */}
+        <Suspense fallback={null}>
+            <VerifyEmailReminder />
         </Suspense>
         {/* `relative` is the anchor LegalFooter pins itself to: the bottom of
             the page, whether that is the end of a long scroll or the bottom

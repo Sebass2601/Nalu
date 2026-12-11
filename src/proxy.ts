@@ -27,7 +27,11 @@ const AUTH_PAGES = ["/login", "/sign-up", "/recuperar-contrasena"];
 // A Server Action posts back to the URL of the page it lives on, so listing a
 // page here also limits its form submissions — which is what holds the
 // "send me a reset email" form to a human pace.
-const RATE_LIMITED_PAGES = [...AUTH_PAGES, "/restablecer-contrasena"];
+const RATE_LIMITED_PAGES = [
+    ...AUTH_PAGES,
+    "/restablecer-contrasena",
+    "/verificar-email",
+];
 
 function matchesAny(path: string, prefixes: string[]) {
     return prefixes.some(p => path === p || path.startsWith(`${p}/`));

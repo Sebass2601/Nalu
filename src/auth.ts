@@ -7,6 +7,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/drizzle/db";
 import { emailSchema, normalizeEmail } from "@/data/schemas/auth";
+import { markEmailVerifiedByGoogle } from "@/app/features/users/db/emailVerification";
 import {
     UserTable,
     AccountTable,
@@ -69,6 +70,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     pages: {
         signIn: "/login",
         error: "/login",
+    },
+    events: {
+        // Auth.js creates Google accounts with `emailVerified` left empty, even
+        // though Google has already checked the address. Fill it in, but only
+        // on Google's own word: its profile carries `email_verified`, and this
+        // trusts nothing else. `markEmailVerifiedByGoogle` also insists the
+        // account's address is still the one Google vouched for.
+        async signIn({ user, account, profile }) {
+            if (
+                account?.provider === "google" &&
+                profile?.email_verified === true &&
+                typeof profile.email === "string" &&
+                user.id != null
+            ) {
+                await markEmailVerifiedByGoogle(user.id, profile.email);
+            }
+        },
     },
     callbacks: {
         async signIn({ user }) {

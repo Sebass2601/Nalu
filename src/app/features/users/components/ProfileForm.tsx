@@ -139,8 +139,8 @@ function EmailSection({ email }: { email: string }) {
                     errors={state?.fieldErrors?.currentPassword}
                 />
                 <p className="text-xs text-ink-meta">
-                    A partir de ahora iniciarás sesión con este email. No
-                    enviamos ningún mensaje de confirmación, así que revisa que
+                    A partir de ahora iniciarás sesión con este email. Te
+                    enviaremos un enlace para confirmarlo, así que revisa que
                     esté bien escrito.
                 </p>
 

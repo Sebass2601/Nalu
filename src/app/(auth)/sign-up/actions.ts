@@ -1,6 +1,8 @@
 "use server";
 
+import { after } from "next/server";
 import { hash } from "bcryptjs";
+import { sendEmailVerification } from "@/app/features/users/email/sendEmailVerification";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/drizzle/db";
@@ -48,7 +50,24 @@ export async function signUp(
 
     const hashedPassword = await hash(password, 12);
 
-    await db.insert(UserTable).values({ name, email, password: hashedPassword });
+    const [created] = await db
+        .insert(UserTable)
+        .values({ name, email, password: hashedPassword })
+        .returning({ id: UserTable.id });
+
+    // "Confirm your email", sent once the response is on its way so the new
+    // member is not kept waiting on Resend. Nothing is locked until they
+    // click it — they are signed in just below either way — so a failure here
+    // is logged, not shown; the reminder on every page offers to send it
+    // again. `after` still runs when `signIn` below ends the action by
+    // throwing its redirect.
+    after(async () => {
+        try {
+            await sendEmailVerification(created.id);
+        } catch (error) {
+            console.error("[email-verify] could not send after sign-up:", error);
+        }
+    });
 
     // On success this redirects (it throws internally), so nothing below runs.
     // Same validated hand-off as the login form: the value came from a query

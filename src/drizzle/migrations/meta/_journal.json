@@ -169,6 +169,13 @@
       "when": 1787087067558,
       "tag": "0023_strange_gauntlet",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796947623935,
+      "tag": "0024_mark_existing_users_verified",
+      "breakpoints": true
     }
   ]
 }
