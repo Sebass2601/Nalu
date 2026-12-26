@@ -2,18 +2,19 @@
 
 import { type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { MOBILE_PORTRAIT_QUERY, useMediaQuery } from "./PhoneOrDesktop";
-import { coverPoint, loopLayers, revealAmount, revealPosition, scrollProgress, videoStart } from "./scrollVideoTimeline";
+import {
+    afterTap,
+    afterTransition,
+    afterVideoEnds,
+    coverPoint,
+    dissolve,
+    HOLD_POINT,
+    type Phase,
+    revealAmount,
+} from "./scrollVideoTimeline";
 import { ScrollDownHint } from "./ScrollDownHint";
 import { ScrollVideoCurtain } from "./ScrollVideoCurtain";
 
-// Share of the remaining distance the playhead covers each frame, so a flick of
-// the thumb glides to a stop instead of jumping frames.
-const EASE = 0.12;
-// Kept clear of the very last frame: some browsers paint black when asked to
-// seek exactly to a video's end.
-const END_GUARD = 0.05;
-// Below this gap (seconds) the frame on screen is already the right one.
-const SEEK_TOLERANCE = 1 / 60;
 // Share of a video's length an overlay takes to fade in once its moment arrives.
 const REVEAL_SPAN = 0.08;
 // How far an overlay rises as it fades in, in pixels.
@@ -40,17 +41,20 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 
 // Where a freshly loaded video is parked: its first frame. Not exactly 0, because
 // seeking to 0 straight after loading can leave the picture blank in Safari
-// (WebKit bug 225963). Well inside the seek tolerance, so nothing moves it to 0.
+// (WebKit bug 225963).
 const FIRST_FRAME = 0.001;
 // How far a paused video may drift from where it was sent before it counts as running.
 const DRIFT_TOLERANCE = 0.2;
 // Times a video may be caught running before its element is replaced.
 const MAX_DRIFTS = 2;
 
-// The videos are never played, except as a last resort in `attach`. Anything else
-// that starts one (the browser resuming media when the phone wakes, say) is
-// stopped at once, so nothing on screen moves without a scroll.
+// Videos play only when a tap (or the castle running into the first room) says so,
+// and as the last resort in `attach`. Anything else that starts one (the browser
+// resuming media when the phone wakes, say) is stopped at once, so nothing on
+// screen moves that the visitor did not ask for.
 const priming = new WeakSet<HTMLMediaElement>();
+// Videos playing because the page started them.
+const allowed = new WeakSet<HTMLMediaElement>();
 // Elements already given their video, so each is loaded once. A restart brings new
 // elements, which are not in it.
 const attached = new WeakSet<HTMLMediaElement>();
@@ -93,7 +97,7 @@ async function attach(video: HTMLVideoElement, url: string, report?: (message: s
     video.preload = "auto";
     // Both events, as iOS Safari can start a video ("playing") without a fresh "play".
     const holdStill = () => {
-        if (priming.has(video) || video.paused) return;
+        if (priming.has(video) || allowed.has(video) || video.paused) return;
         video.pause();
         report?.("stopped a play nobody asked for");
     };
@@ -158,10 +162,8 @@ export type ScrollScene = {
 type Props = {
     /** Videos in play order, each with whatever floats over it. */
     scenes: ScrollScene[];
-    /** Scroll length given to each video, in screen heights × 100. */
-    vhPerVideo?: number;
-    /** Scroll length given to each dark-blue transition, in screen heights × 100. */
-    vhPerTransition?: number;
+    /** How long the dark-blue passage from one video to the next takes, in ms. */
+    transitionMs?: number;
     /** Blur at the darkest point of a dissolve, in pixels. */
     maxBlur?: number;
     /** Shows a readout of progress and playheads. */
@@ -169,12 +171,16 @@ type Props = {
 };
 
 /**
- * Videos pinned to the screen that play forward as the page scrolls down and
- * backward as it scrolls up, passing from one to the next through the dark blue of
- * the site. After the last, the scroll leads back into the first and starts over.
+ * Videos filling the screen that move only when it is tapped. The first (the
+ * castle) stands still until a tap plays it, and runs straight on into the second.
+ * From there each video plays once and stays on its last frame; a tap anywhere but
+ * a button passes through the dark blue of the site to the next, which plays. After
+ * the last, a tap leads back to the first, standing still, and it all starts over.
+ *
+ * Named for the scroll that drove it at first; the rules now live in
+ * `scrollVideoTimeline`.
  */
-export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, maxBlur = 24, debug = false }: Props) {
-    const sectionRef = useRef<HTMLElement>(null);
+export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug = false }: Props) {
     const stageRef = useRef<HTMLDivElement>(null);
     const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
     const overlayRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -189,17 +195,17 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
     // Bumped each time a download finishes, so it gets loaded into its element.
     const [fetched, setFetched] = useState(0);
     // Which videos are loaded and still in their current elements. The ref is the
-    // same list for the scroll loop, which reads it every frame without rendering.
+    // same list for the drawing loop, which reads it every frame without rendering.
     const [primed, setPrimed] = useState<boolean[]>([]);
     const primedRef = useRef<boolean[]>([]);
-    // A video the visitor scrolled ahead to before it arrived. The page waits under
-    // a curtain until it is ready, then opens it at its start.
+    // A video the visitor moved on to before it arrived. The transition waits in its
+    // solid blue under a curtain until it is ready, then carries on into it.
     const [hold, setHold] = useState<{ index: number; id: number } | null>(null);
     const holdRef = useRef<number | null>(null);
-    // Set when the scroll was moved for the page; the playhead jumps rather than eases.
-    const snapRef = useRef(false);
-    // Redraws the videos from the scroll loop, while it runs.
-    const wakeRef = useRef<(() => void) | null>(null);
+    // Handles a tap on the stage; set while the videos are ready.
+    const tapRef = useRef<(() => void) | null>(null);
+    // Whether the visitor has tapped yet, which retires the hint.
+    const [tapped, setTapped] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Counts returns to the page after it was hidden. Each one starts the videos over
     // in brand-new <video> elements, since a phone can leave the old ones stuck.
@@ -215,9 +221,7 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
     // The page opens once the opening videos are in place, not all of them.
     const ready = opening > 0 && Array.from({ length: opening }, (_, i) => primed[i] === true).every(Boolean);
 
-    // A reload opens at the first video, not wherever the page had been scrolled to:
-    // the browser's own restore would land after the videos had started, and they
-    // would then run on by themselves to catch up with it.
+    // A reload opens at the top, not wherever the browser last left the page.
     useEffect(() => {
         const previous = history.scrollRestoration;
         history.scrollRestoration = "manual";
@@ -392,101 +396,122 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
         return () => clearTimeout(timer);
     }, [session, ready, log]);
 
-    // The video being waited for has arrived: the page opens on its first frame, so
-    // it never starts partway through or catches up on screen.
-    useEffect(() => {
-        // Once only: later arrivals re-run this, and must not move the page again.
-        if (!hold || !primed[hold.index] || holdRef.current !== hold.index) return;
-        const section = sectionRef.current;
-        if (!section) return;
-        const rect = section.getBoundingClientRect();
-        const lap = rect.height - window.innerHeight;
-        const top = window.scrollY + rect.top + videoStart(hold.index, sources.length) * lap;
-        log(`v${hold.index + 1} arrived, opening at its start`);
-        holdRef.current = null;
-        snapRef.current = true;
-        window.scrollTo({ top, behavior: "instant" });
-        wakeRef.current?.();
-    }, [hold, primed, sources.length, log]);
 
-    // Scroll drives a playhead that eases toward it; each frame, every visible
-    // video is styled and seeked straight through the DOM, with no React render.
+    // Taps and the ends of videos move the page from one phase to the next (see
+    // `scrollVideoTimeline`). Each frame of a playing video or a transition, every
+    // video and overlay is styled straight through the DOM, with no React render; a
+    // video standing still costs nothing.
     useEffect(() => {
         if (!ready) return;
-        const section = sectionRef.current;
         const stage = stageRef.current;
         const videos = videoRefs.current.filter((v): v is HTMLVideoElement => v != null);
-        if (!section || !stage || videos.length === 0) return;
+        if (!stage || videos.length === 0) return;
 
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const transition = vhPerTransition / vhPerVideo;
-        let target = 0;
-        let shown = Number.NaN;
+        const passage = reduceMotion ? 0 : transitionMs;
+        let phase: Phase = { kind: "still", index: 0 };
+        let transitionStart = 0;
         let frame = 0;
 
-        // Every time the videos become ready, they start from the very beginning.
+        // Every time the videos become ready, they start from the castle, standing still.
         window.scrollTo({ top: 0, behavior: "instant" });
 
-        const measure = () => {
-            const rect = section.getBoundingClientRect();
-            target = scrollProgress(rect.top, rect.height, window.innerHeight);
+        const playhead = (video: HTMLVideoElement) =>
+            video.duration > 0 ? Math.min(1, video.currentTime / video.duration) : 0;
+
+        const play = (video: HTMLVideoElement) => {
+            allowed.add(video);
+            wanted.delete(video);
+            video.play().catch(() => {
+                // Refused, as in Low Power Mode outside a tap: it waits on its frame,
+                // and the next tap plays it from inside the gesture.
+                allowed.delete(video);
+                wanted.set(video, video.currentTime);
+                log("a play was refused; waiting for a tap");
+            });
+        };
+        const stop = (video: HTMLVideoElement) => {
+            allowed.delete(video);
+            video.pause();
+            wanted.set(video, video.currentTime);
         };
 
-        // The end of the scroll shows the same picture as its start (the first frame
-        // of the first video), so reaching it jumps back up by one lap, unseen. The
-        // eased playhead moves back with it rather than rewinding through every video.
-        const wrapAtEnd = () => {
-            const rect = section.getBoundingClientRect();
-            const lap = rect.height - window.innerHeight;
-            if (holdRef.current != null || lap <= 0 || -rect.top < lap) return;
-            window.scrollTo({ top: window.scrollY - lap, behavior: "instant" });
-            if (!Number.isNaN(shown)) shown -= 1;
+        const enter = (next: Phase) => {
+            const previous = phase;
+            phase = next;
+            log(`${previous.kind} → ${next.kind} ${next.kind === "transition" ? `v${next.from + 1}→v${next.to + 1}` : `v${next.index + 1}`}`);
+            if (next.kind === "playing") play(videos[next.index]);
+            if (next.kind === "still") stop(videos[next.index]);
+            if (next.kind === "transition") {
+                // The outgoing video freezes on the frame it had reached; the incoming
+                // one waits, unseen, on its first.
+                stop(videos[next.from]);
+                if (primedRef.current[next.to] && next.to !== next.from) seekTo(videos[next.to], FIRST_FRAME);
+                transitionStart = performance.now();
+            }
+            wake();
         };
 
         const tick = () => {
             frame = 0;
-            const snap = snapRef.current;
-            snapRef.current = false;
-            shown = Number.isNaN(shown) || reduceMotion || snap ? target : shown + (target - shown) * EASE;
-            if (Math.abs(target - shown) < 0.0005) shown = target;
+            const now = performance.now();
+            const layers: ({ opacity: number; blur: number; presence: number } | null)[] = videos.map(() => null);
+            let dip = 0;
+            let moving = false;
 
-            const { layers, dip } = loopLayers(shown, videos.length, {
-                transition,
-                maxBlur: reduceMotion ? 0 : maxBlur,
-            });
+            if (phase.kind === "transition") {
+                let t = passage > 0 ? (now - transitionStart) / passage : 1;
+                // The next video has not arrived: the transition waits in its solid blue.
+                if (!primedRef.current[phase.to] && t >= HOLD_POINT) {
+                    t = HOLD_POINT;
+                    transitionStart = now - HOLD_POINT * passage;
+                    if (holdRef.current == null) {
+                        holdRef.current = phase.to;
+                        log(`v${phase.to + 1} not here yet, holding`);
+                        setHold({ index: phase.to, id: now });
+                    }
+                }
+                if (t >= 1) {
+                    holdRef.current = null;
+                    // Back to its first frame, out of sight, for the next time round.
+                    if (phase.from !== phase.to) seekTo(videos[phase.from], FIRST_FRAME);
+                    enter(afterTransition(phase));
+                    return;
+                }
+                const fade = dissolve(t);
+                dip = fade.dip;
+                layers[phase.from] = { opacity: fade.out, blur: (1 - fade.out) * maxBlur, presence: fade.out };
+                if (phase.to !== phase.from || t >= HOLD_POINT) {
+                    layers[phase.to] = { opacity: fade.into, blur: (1 - fade.into) * maxBlur, presence: fade.into };
+                }
+                moving = true;
+            } else {
+                const video = videos[phase.index];
+                layers[phase.index] = { opacity: 1, blur: 0, presence: 1 };
+                if (phase.kind === "playing") {
+                    if (video.ended) {
+                        enter(afterVideoEnds(phase, videos.length));
+                        return;
+                    }
+                    // A refused play leaves it paused; the loop rests until a tap.
+                    moving = !video.paused;
+                }
+            }
+
             const shortSide = Math.min(window.innerWidth, window.innerHeight);
-            let settled = shown === target;
-
-            layers.forEach((layer, i) => {
-                const video = videos[i];
-                // Not here yet: kept out of sight, under the curtain that waits for it.
-                if (!primedRef.current[i]) {
+            videos.forEach((video, i) => {
+                const layer = primedRef.current[i] ? layers[i] : null;
+                if (!layer || layer.opacity <= 0) {
                     video.style.visibility = "hidden";
                     return;
                 }
-                video.style.visibility = layer.visible ? "visible" : "hidden";
-                if (!layer.visible) {
-                    // Parked out of sight on the frame it will be needed at, one seek
-                    // at a time, so it appears with no catching up.
-                    if (layer.standby && !video.seeking) {
-                        const parked = layer.playhead * Math.max(0, video.duration - END_GUARD);
-                        if (Math.abs(video.currentTime - parked) > SEEK_TOLERANCE) seekTo(video, parked);
-                    }
-                    return;
-                }
-
+                video.style.visibility = "visible";
                 video.style.opacity = String(layer.opacity);
-                video.style.filter = layer.blur > 0.1 ? `blur(${layer.blur}px)` : "none";
+                const blur = reduceMotion ? 0 : layer.blur;
+                video.style.filter = blur > 0.1 ? `blur(${blur}px)` : "none";
                 // A blurred edge fades to transparent; growing the video by twice
                 // the blur keeps that soft rim off screen.
-                video.style.transform = `scale(${1 + (2 * layer.blur) / shortSide})`;
-
-                const time = layer.playhead * Math.max(0, video.duration - END_GUARD);
-                if (Math.abs(video.currentTime - time) > SEEK_TOLERANCE) {
-                    settled = false;
-                    // One seek at a time: queuing more only makes the decoder fall behind.
-                    if (!video.seeking) seekTo(video, time);
-                }
+                video.style.transform = `scale(${1 + (2 * blur) / shortSide})`;
             });
 
             const ornament = ornamentRef.current;
@@ -500,14 +525,11 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
             const stageSize = { width: stage.clientWidth, height: stage.clientHeight };
             overlays.forEach((overlay, i) => {
                 const element = overlayRefs.current[i];
-                const layer = layers[overlay.sceneIndex];
+                const layer = primedRef.current[overlay.sceneIndex] ? layers[overlay.sceneIndex] : null;
                 const video = videos[overlay.sceneIndex];
-                if (!element || !layer || !video) return;
+                if (!element || !video) return;
 
-                const amount =
-                    layer.visible && primedRef.current[overlay.sceneIndex]
-                    ? revealAmount(layer.playhead, overlay.revealAt, REVEAL_SPAN) * layer.presence
-                    : 0;
+                const amount = layer ? revealAmount(playhead(video), overlay.revealAt, REVEAL_SPAN) * layer.presence : 0;
                 element.style.visibility = amount > 0 ? "visible" : "hidden";
                 if (amount === 0) return;
 
@@ -515,11 +537,7 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                 // but never under the navbar or off the bottom.
                 const scale = overlay.scale ?? 1;
                 const halfHeight = (element.offsetHeight * scale) / 2;
-                const spot = coverPoint(
-                    overlay,
-                    { width: video.videoWidth, height: video.videoHeight },
-                    stageSize,
-                );
+                const spot = coverPoint(overlay, { width: video.videoWidth, height: video.videoHeight }, stageSize);
                 const top = Math.min(
                     Math.max(spot.top, SAFE_TOP + halfHeight),
                     stageSize.height - SAFE_BOTTOM - halfHeight,
@@ -535,48 +553,41 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
 
             if (debug && hudRef.current) {
                 hudRef.current.textContent =
-                    `scroll ${(target * 100).toFixed(1)}%  ·  ` +
-                    layers
-                        .map((l, i) => `v${i + 1} ${l.visible ? `${videos[i].currentTime.toFixed(2)}s` : "—"}`)
-                        .join("  ");
+                    `${phase.kind}  ·  ` +
+                    videos.map((v, i) => `v${i + 1} ${layers[i] ? `${v.currentTime.toFixed(2)}s` : "—"}`).join("  ");
             }
 
-            if (!settled) frame = requestAnimationFrame(tick);
+            if (moving) frame = requestAnimationFrame(tick);
         };
 
-        // Scrolled to where a video that has not arrived would start to show: the page
-        // holds there under a curtain until it is ready.
-        const holdIfAhead = () => {
-            if (holdRef.current != null) return;
-            let next = 0;
-            while (next < videos.length && primedRef.current[next]) next++;
-            if (next >= videos.length || target <= revealPosition(next, videos.length, transition)) return;
-            holdRef.current = next;
-            log(`v${next + 1} not here yet, holding`);
-            setHold({ index: next, id: performance.now() });
-        };
-
-        const wake = () => {
-            measure();
-            holdIfAhead();
+        function wake() {
             if (!frame) frame = requestAnimationFrame(tick);
-        };
-        wakeRef.current = wake;
-        const onScroll = () => {
-            wrapAtEnd();
-            wake();
+        }
+
+        tapRef.current = () => {
+            // A play the browser refused outside a tap is retried inside this one.
+            if (phase.kind === "playing") {
+                const video = videos[phase.index];
+                if (video.paused && !video.ended) {
+                    play(video);
+                    wake();
+                    return;
+                }
+            }
+            const next = afterTap(phase, videos.length);
+            if (next !== phase) enter(next);
         };
 
         // A backstop to the play guard in `attach`, which only hears about plays the
-        // browser announces: anything found running is stopped and put back on the
-        // frame the scroll position calls for.
+        // browser announces: anything found running that the page did not start is
+        // stopped and put back on the frame it was left at.
         // It also catches a video that moves on while reporting itself paused, as
         // Safari's can; one that keeps doing so gets a brand-new element.
         const drifts = videos.map(() => 0);
         const watchdog = window.setInterval(() => {
             videos.forEach((video, i) => {
-                // Skips elements already emptied by a restart.
-                if (priming.has(video) || !video.hasAttribute("src")) return;
+                // Skips elements already emptied by a restart, or not yet loaded.
+                if (priming.has(video) || allowed.has(video) || !video.hasAttribute("src")) return;
                 if (!video.paused) {
                     video.pause();
                     log(`v${i + 1} was playing by itself, stopped`);
@@ -597,19 +608,18 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
             });
         }, WATCHDOG_MS);
 
-        wake();
-        window.addEventListener("scroll", onScroll, { passive: true });
+        enter(phase);
         window.addEventListener("resize", wake);
         return () => {
-            wakeRef.current = null;
+            tapRef.current = null;
             clearInterval(watchdog);
-            window.removeEventListener("scroll", onScroll);
             window.removeEventListener("resize", wake);
             cancelAnimationFrame(frame);
+            videos.forEach(video => allowed.delete(video));
         };
         // `overlays` is rebuilt each render from `scenes`, which only change with `sourceKey`.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ready, vhPerVideo, vhPerTransition, maxBlur, debug, sourceKey, log]);
+    }, [ready, transitionMs, maxBlur, debug, sourceKey, log]);
 
     return (
         <>
@@ -634,15 +644,19 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                     fadeIn
                 />
             )}
-            <section
-                ref={sectionRef}
-                className="relative"
-                // One lap of videos and transitions, plus the screen the stage is pinned in.
-                style={{ height: `${sources.length * (vhPerVideo + vhPerTransition) + 100}svh` }}
-            >
+            <section className="relative">
+                {/* One screen, tapped rather than scrolled. Taps on a link or button
+                    (the "Ver Cursos" doorways) do what they say and nothing else.
+                    `touch-manipulation` drops the double-tap zoom, so a tap answers
+                    at once. */}
                 <div
                     ref={stageRef}
-                    className="sticky top-0 h-dvh overflow-hidden"
+                    onClick={event => {
+                        if ((event.target as Element).closest("a, button, [role='button']")) return;
+                        setTapped(true);
+                        tapRef.current?.();
+                    }}
+                    className="relative h-dvh cursor-pointer touch-manipulation overflow-hidden select-none"
                     // The blue the videos fade into: the site's navy, lifted toward the centre.
                     style={{ background: "radial-gradient(ellipse at center, #16294a 0%, #0a1628 70%)" }}
                 >
@@ -663,7 +677,7 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                     ))}
 
                     <TransitionOrnament ref={ornamentRef} />
-                    <ScrollDownHint ready={ready} />
+                    <ScrollDownHint ready={ready} dismissed={tapped} />
 
                     {overlays.map((overlay, i) => (
                         <div

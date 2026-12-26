@@ -10,7 +10,7 @@ const MIN_VISIBLE_MS = 300;
 /**
  * The parallax pages' loading curtain (logo and ring, same fade out), held over
  * `ScrollVideo` until the videos it waits for are downloaded and decodable: the
- * opening ones when the page loads, or one the visitor has scrolled ahead to.
+ * opening ones when the page loads, or one the visitor has moved on to.
  *
  * Unlike `ParallaxCurtain` it has no 8-second backstop: it waits as long as the
  * downloads take, and leaves early only when `ready` is set because one failed.

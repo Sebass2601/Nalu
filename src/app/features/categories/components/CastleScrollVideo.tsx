@@ -6,8 +6,8 @@ import { db } from "@/drizzle/db";
 import { CategoryTable } from "@/drizzle/schema";
 import { getCategoryGlobalTag } from "../db/cache/categories";
 
-// The castle on a phone: instead of the panning painting, scrolling walks through
-// the approach and then one room per category, on a loop. Each room shows its
+// The castle on a phone: instead of the panning painting, taps walk through the
+// approach and then one room per category, on a loop. Each room shows its
 // category's description and a "Ver Cursos" button.
 
 // The approach to the castle, before the rooms. Encoded with `pnpm video:encode-scroll`.

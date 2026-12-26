@@ -20,7 +20,7 @@ const cinzel = Cinzel({ subsets: ["latin"] });
 //
 // Two versions of it. Computers, tablets and phones held sideways get the
 // painting to pan across; a phone held upright gets the castle as videos that
-// play as the page scrolls, one room per category (see CastleScrollVideo).
+// play as the screen is tapped, one room per category (see CastleScrollVideo).
 //
 // Doorways that are not categories at all: their wording and destination are
 // fixed here, and the category assignment skips straight past them.

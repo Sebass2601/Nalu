@@ -1,23 +1,48 @@
-// Pure sums for `ScrollVideo`, kept apart so they can be tested without a browser.
+// Pure rules for `ScrollVideo`, kept apart so they can be tested without a browser.
 
-export type VideoLayer = {
-    /** How far through its own video this layer should be, 0 to 1. */
-    playhead: number;
-    opacity: number;
-    /** Blur radius in pixels. */
-    blur: number;
-    visible: boolean;
-    /** How fully this is the video on screen, 0 to 1: rises as it fades in, falls as it fades out. */
-    presence: number;
-    /** Hidden but next to the one on screen, so it should already be parked at `playhead`. */
-    standby: boolean;
-};
+/**
+ * Where the videos are: one standing still or playing, or a dark-blue transition
+ * from one to the next that ends with the next playing or standing still.
+ */
+export type Phase =
+    | { kind: "still"; index: number }
+    | { kind: "playing"; index: number }
+    | { kind: "transition"; from: number; to: number; then: "play" | "still" };
 
-export type LoopFrame = {
-    layers: VideoLayer[];
-    /** How deep into a dark-blue transition the screen is, 0 (none) to 1 (solid blue). */
-    dip: number;
-};
+const next = (index: number, count: number) => (index + 1) % count;
+
+// Leaving a video for the next: the first video (the castle) is only ever arrived
+// at standing still, so the loop rests there until the next tap.
+function moveOn(from: number, count: number): Phase {
+    const to = next(from, count);
+    return { kind: "transition", from, to, then: to === 0 ? "still" : "play" };
+}
+
+/**
+ * What a tap on the screen leads to. The castle standing still starts playing; any
+ * other video, playing or finished, gives way to the next. Taps during a transition
+ * are ignored, so two in a row cannot skip a room.
+ */
+export function afterTap(phase: Phase, count: number): Phase {
+    if (phase.kind === "transition" || count <= 0) return phase;
+    if (phase.kind === "still" && phase.index === 0) return { kind: "playing", index: 0 };
+    return moveOn(phase.index, count);
+}
+
+/**
+ * What the end of a playing video leads to: the castle carries straight on into the
+ * first room; every other video stays on its last frame until the next tap.
+ */
+export function afterVideoEnds(phase: Phase, count: number): Phase {
+    if (phase.kind !== "playing") return phase;
+    if (phase.index === 0 && count > 1) return moveOn(0, count);
+    return { kind: "still", index: phase.index };
+}
+
+/** Where a finished transition leaves the incoming video. */
+export function afterTransition(phase: Extract<Phase, { kind: "transition" }>): Phase {
+    return phase.then === "play" ? { kind: "playing", index: phase.to } : { kind: "still", index: phase.to };
+}
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -29,94 +54,19 @@ const smoothstep = (x: number) => x * x * (3 - 2 * x);
 const FADE_OUT_END = 0.4;
 const FADE_IN_START = 0.6;
 
-/** How far a section has been scrolled through, 0 at its top to 1 at its end. */
-export function scrollProgress(sectionTop: number, sectionHeight: number, viewportHeight: number) {
-    const scrollable = sectionHeight - viewportHeight;
-    if (scrollable <= 0) return 0;
-    return clamp01(-sectionTop / scrollable);
-}
+/** A point in the solid blue middle of a transition, where it can wait unseen. */
+export const HOLD_POINT = (FADE_OUT_END + FADE_IN_START) / 2;
 
 /**
- * What each of `count` stacked videos should show at `position` on a loop.
- *
- * The loop is one stretch per video, each followed by a transition `transition`
- * times as long, the last of which leads back into the first video. Positions wrap:
- * 0, 1 and 2 are all the first frame of the first video. In a transition the
- * outgoing video, frozen on its last frame, blurs and fades into the dark-blue
- * stage, holds there, and the incoming one, frozen on its first frame, fades and
- * sharpens out of it.
+ * How far through a transition (`t`, 0 to 1) the outgoing video has faded (`out`,
+ * 1 to 0) and the incoming one has appeared (`into`, 0 to 1), and how deep the
+ * screen is in the dark blue between them (`dip`, 1 at solid blue).
  */
-export function loopLayers(
-    position: number,
-    count: number,
-    { transition, maxBlur }: { transition: number; maxBlur: number },
-): LoopFrame {
-    if (count <= 0) return { layers: [], dip: 0 };
-    const slot = 1 + Math.max(0, transition);
-    const along = (position - Math.floor(position)) * count * slot;
-    const current = Math.min(count - 1, Math.floor(along / slot));
-    const local = along - current * slot;
-    const next = (current + 1) % count;
-    const previous = (current - 1 + count) % count;
-
-    // Hidden by default, with the neighbours parked where they will be needed:
-    // the next one at its start, the previous one (for scrolling back) at its end.
-    const layers: VideoLayer[] = Array.from({ length: count }, (_, i) => ({
-        playhead: i === previous && i !== next ? 1 : 0,
-        opacity: 0,
-        blur: maxBlur,
-        visible: false,
-        presence: 0,
-        standby: i === next || i === previous,
-    }));
-
-    if (local < 1 || slot === 1) {
-        layers[current] = { playhead: clamp01(local), opacity: 1, blur: 0, visible: true, presence: 1, standby: false };
-        return { layers, dip: 0 };
-    }
-
-    const t = clamp01((local - 1) / (slot - 1));
-    const out = 1 - smoothstep(clamp01(t / FADE_OUT_END));
-    const into = smoothstep(clamp01((t - FADE_IN_START) / (1 - FADE_IN_START)));
-    const outgoing: VideoLayer = {
-        playhead: 1,
-        opacity: out,
-        blur: (1 - out) * maxBlur,
-        visible: out > 0,
-        presence: out,
-        standby: true,
-    };
-    const incoming: VideoLayer = {
-        playhead: 0,
-        opacity: into,
-        blur: (1 - into) * maxBlur,
-        visible: into > 0,
-        presence: into,
-        standby: true,
-    };
-    // With a single video both halves are the same element.
-    if (next === current) layers[current] = t < 0.5 ? outgoing : incoming;
-    else {
-        layers[current] = outgoing;
-        layers[next] = incoming;
-    }
-    return { layers, dip: 1 - Math.max(out, into) };
-}
-
-/** The position (as in `loopLayers`) at which video `index` starts, on its first frame. */
-export function videoStart(index: number, count: number) {
-    return count > 0 ? index / count : 0;
-}
-
-/**
- * The position (as in `loopLayers`) past which video `index` is on screen: partway
- * into the transition before it, where it begins to fade in. The first video is
- * needed from the top.
- */
-export function revealPosition(index: number, count: number, transition: number) {
-    if (index <= 0 || count <= 0) return 0;
-    const slot = 1 + Math.max(0, transition);
-    return ((index - 1) * slot + 1 + FADE_IN_START * (slot - 1)) / (count * slot);
+export function dissolve(t: number) {
+    const x = clamp01(t);
+    const out = 1 - smoothstep(clamp01(x / FADE_OUT_END));
+    const into = smoothstep(clamp01((x - FADE_IN_START) / (1 - FADE_IN_START)));
+    return { out, into, dip: 1 - Math.max(out, into) };
 }
 
 /** Eases from 0 to 1 as `playhead` passes from `at` to `at + span`. */

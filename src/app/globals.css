@@ -169,6 +169,8 @@
   --animate-drift-out-left: drift-out-left 2.2s ease-in-out infinite;
   --animate-drift-out-right: drift-out-right 2.2s ease-in-out infinite;
   --animate-drift-down: drift-down 2.2s ease-in-out infinite;
+  /* A finger pressing the screen, for the tap hint over the castle videos. */
+  --animate-tap: tap 1.6s ease-in-out infinite;
 
   @keyframes drift-out-left {
     0%,
@@ -187,6 +189,18 @@
     }
     50% {
       transform: translateX(0.3rem);
+    }
+  }
+
+  /* A finger pressing down and lifting: the tap hint over the castle videos. */
+  @keyframes tap {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0) scale(1);
+    }
+    30% {
+      transform: translateY(0.25rem) scale(0.88);
     }
   }
 
