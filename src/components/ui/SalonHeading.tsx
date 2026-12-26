@@ -59,11 +59,11 @@ export function SalonHeading() {
                 three lines on every screen — and the shape of the paragraph is
                 part of the composition. */}
             <p className="mt-2 text-[17px] leading-[1.4] font-semibold text-[#0a1628]/95">
-                Aquí comienza tu viaje de aprendizaje.
+                Aprende numerología, tarot, runas y magia
                 <br />
-                Explora conocimientos, conecta con ideas
+                con cursos que conservas para siempre,
                 <br />
-                y despierta tu sabiduría interior.
+                clases gratuitas y guía personalizada.
             </p>
         </div>
     )
