@@ -9,7 +9,8 @@ const MIN_VISIBLE_MS = 300;
 
 /**
  * The parallax pages' loading curtain (logo and ring, same fade out), held over
- * `ScrollVideo` until every video is fully downloaded and decodable.
+ * `ScrollVideo` until the videos it waits for are downloaded and decodable: the
+ * opening ones when the page loads, or one the visitor has scrolled ahead to.
  *
  * Unlike `ParallaxCurtain` it has no 8-second backstop: it waits as long as the
  * downloads take, and leaves early only when `ready` is set because one failed.
@@ -18,11 +19,14 @@ export function ScrollVideoCurtain({
     ready,
     progress,
     active,
+    fadeIn = false,
 }: {
     ready: boolean;
     progress: number;
     /** False while the page is showing its desktop notice instead; the scroll is then left alone. */
     active: boolean;
+    /** Fades in rather than starting opaque, for a curtain raised over a page already in use. */
+    fadeIn?: boolean;
 }) {
     const [phase, setPhase] = useState<"holding" | "leaving" | "gone">("holding");
     const mountedAt = useRef(0);
@@ -60,12 +64,15 @@ export function ScrollVideoCurtain({
             role="status"
             // Panels such as the Samhain announcement wait while this attribute is on the page.
             data-curtain
+            // Only the leaving fade ends it; the fade in also ends here.
             onAnimationEnd={e => {
-                if (e.target === e.currentTarget) setPhase("gone");
+                if (e.target === e.currentTarget && leaving) setPhase("gone");
             }}
             className={cn(
                 "fixed inset-0 z-60 flex items-center justify-center bg-[#0a1628]",
-                leaving && "pointer-events-none animate-curtain-leave",
+                leaving
+                    ? "pointer-events-none animate-curtain-leave"
+                    : fadeIn && "animate-in duration-300 fade-in",
             )}
         >
             <span className="sr-only">Cargando</span>

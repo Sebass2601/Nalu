@@ -103,6 +103,22 @@ export function loopLayers(
     return { layers, dip: 1 - Math.max(out, into) };
 }
 
+/** The position (as in `loopLayers`) at which video `index` starts, on its first frame. */
+export function videoStart(index: number, count: number) {
+    return count > 0 ? index / count : 0;
+}
+
+/**
+ * The position (as in `loopLayers`) past which video `index` is on screen: partway
+ * into the transition before it, where it begins to fade in. The first video is
+ * needed from the top.
+ */
+export function revealPosition(index: number, count: number, transition: number) {
+    if (index <= 0 || count <= 0) return 0;
+    const slot = 1 + Math.max(0, transition);
+    return ((index - 1) * slot + 1 + FADE_IN_START * (slot - 1)) / (count * slot);
+}
+
 /** Eases from 0 to 1 as `playhead` passes from `at` to `at + span`. */
 export function revealAmount(playhead: number, at: number, span: number) {
     if (span <= 0) return playhead >= at ? 1 : 0;

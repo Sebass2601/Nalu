@@ -2,7 +2,7 @@
 
 import { type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { MOBILE_PORTRAIT_QUERY, useMediaQuery } from "./PhoneOrDesktop";
-import { coverPoint, loopLayers, revealAmount, scrollProgress } from "./scrollVideoTimeline";
+import { coverPoint, loopLayers, revealAmount, revealPosition, scrollProgress, videoStart } from "./scrollVideoTimeline";
 import { ScrollDownHint } from "./ScrollDownHint";
 import { ScrollVideoCurtain } from "./ScrollVideoCurtain";
 
@@ -32,6 +32,9 @@ const WAKE_SETTLE_MS = 300;
 const REVIVE_TIMEOUT_MS = 8000;
 // Longest wait for a downloaded video to report its size and length.
 const METADATA_TIMEOUT_MS = 5000;
+// The videos the page waits for before it opens. The rest download one at a time
+// behind them, in the order they are reached.
+const OPENING_VIDEOS = 4;
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -48,6 +51,9 @@ const MAX_DRIFTS = 2;
 // that starts one (the browser resuming media when the phone wakes, say) is
 // stopped at once, so nothing on screen moves without a scroll.
 const priming = new WeakSet<HTMLMediaElement>();
+// Elements already given their video, so each is loaded once. A restart brings new
+// elements, which are not in it.
+const attached = new WeakSet<HTMLMediaElement>();
 
 // Where each video was last sent, to catch one that moves on by itself.
 const wanted = new WeakMap<HTMLMediaElement, number>();
@@ -178,8 +184,22 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
     );
     const hudRef = useRef<HTMLDivElement>(null);
     const ornamentRef = useRef<HTMLDivElement>(null);
-    const [loaded, setLoaded] = useState(0);
-    const [ready, setReady] = useState(false);
+    // Download progress per video, 0 to 1, in whole percents.
+    const [loaded, setLoaded] = useState<number[]>([]);
+    // Bumped each time a download finishes, so it gets loaded into its element.
+    const [fetched, setFetched] = useState(0);
+    // Which videos are loaded and still in their current elements. The ref is the
+    // same list for the scroll loop, which reads it every frame without rendering.
+    const [primed, setPrimed] = useState<boolean[]>([]);
+    const primedRef = useRef<boolean[]>([]);
+    // A video the visitor scrolled ahead to before it arrived. The page waits under
+    // a curtain until it is ready, then opens it at its start.
+    const [hold, setHold] = useState<{ index: number; id: number } | null>(null);
+    const holdRef = useRef<number | null>(null);
+    // Set when the scroll was moved for the page; the playhead jumps rather than eases.
+    const snapRef = useRef(false);
+    // Redraws the videos from the scroll loop, while it runs.
+    const wakeRef = useRef<(() => void) | null>(null);
     const [error, setError] = useState<string | null>(null);
     // Counts returns to the page after it was hidden. Each one starts the videos over
     // in brand-new <video> elements, since a phone can leave the old ones stuck.
@@ -191,6 +211,9 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
     const logRef = useRef<HTMLDivElement>(null);
     const log = useEventLog(debug, logRef);
     const sourceKey = sources.join("|");
+    const opening = Math.min(OPENING_VIDEOS, sources.length);
+    // The page opens once the opening videos are in place, not all of them.
+    const ready = opening > 0 && Array.from({ length: opening }, (_, i) => primed[i] === true).every(Boolean);
 
     // A reload opens at the first video, not wherever the page had been scrolled to:
     // the browser's own restore would land after the videos had started, and they
@@ -210,31 +233,35 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
     const [started, setStarted] = useState(false);
     if (isMobilePortrait && !started) setStarted(true);
 
-    // Each file is downloaded whole into memory before anything plays. Seeking a
+    // Each file is downloaded whole into memory before it is shown. Seeking a
     // streamed video asks the server for a new byte range on every jump, which is
     // what makes scrubbing backwards stutter; a local copy seeks instantly.
+    // The opening videos download together; the rest follow one at a time, in order,
+    // so the next one the visitor reaches is always the one arriving first.
     useEffect(() => {
         if (!started) return;
         let cancelled = false;
         const abort = new AbortController();
         const objectUrls: string[] = [];
-        const fractions = sources.map(() => 0);
 
-        async function load(src: string, i: number) {
+        async function download(src: string, i: number) {
             const response = await fetch(src, { signal: abort.signal });
             if (!response.ok || !response.body) throw new Error(`${src} (${response.status})`);
             const total = Number(response.headers.get("content-length")) || 0;
             const reader = response.body.getReader();
             const chunks: Uint8Array<ArrayBuffer>[] = [];
             let received = 0;
+            let percent = 0;
             for (;;) {
                 const { done, value } = await reader.read();
                 if (done) break;
                 chunks.push(value);
                 received += value.length;
-                if (total && !cancelled) {
-                    fractions[i] = received / total;
-                    setLoaded(fractions.reduce((a, b) => a + b, 0) / fractions.length);
+                // Rendered only when the whole percent changes, not on every chunk.
+                const now = total ? Math.floor((received / total) * 100) : 0;
+                if (now !== percent && !cancelled) {
+                    percent = now;
+                    setLoaded(previous => Object.assign([...previous], { [i]: now / 100 }));
                 }
             }
             if (cancelled) return;
@@ -242,31 +269,60 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
             const url = URL.createObjectURL(new Blob(chunks, { type: "video/mp4" }));
             objectUrls.push(url);
             urlsRef.current[i] = url;
-            const video = videoRefs.current[i];
-            if (video) await attach(video, url, message => log(`v${i + 1} ${message}`));
+            setFetched(n => n + 1);
         }
 
         const startedAt = performance.now();
-        Promise.all(sources.map(load))
-            .then(() => {
-                if (cancelled) return;
-                log(`loaded in ${Math.round(performance.now() - startedAt)} ms`);
-                setReady(true);
-            })
-            .catch((e: Error) => {
-                if (cancelled) return;
-                log(`load failed: ${e.message}`);
-                setError(e.message);
-            });
+        const elapsed = () => `${Math.round(performance.now() - startedAt)} ms`;
+        (async () => {
+            await Promise.all(sources.slice(0, opening).map((src, i) => download(src, i)));
+            log(`opening videos downloaded in ${elapsed()}`);
+            for (let i = opening; i < sources.length && !cancelled; i++) await download(sources[i], i);
+            log(`all downloaded in ${elapsed()}`);
+        })().catch((e: Error) => {
+            if (cancelled) return;
+            log(`download failed: ${e.message}`);
+            setError(e.message);
+        });
 
         return () => {
             cancelled = true;
             abort.abort();
             objectUrls.forEach(url => URL.revokeObjectURL(url));
+            urlsRef.current = [];
         };
         // `sourceKey` stands in for `sources`, whose identity may change each render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sourceKey, started]);
+
+    // Every downloaded video goes into its element as soon as both exist: when its
+    // download finishes, and again into the new elements after a restart.
+    useEffect(() => {
+        urlsRef.current.forEach((url, i) => {
+            const video = videoRefs.current[i];
+            if (!url || !video || attached.has(video)) return;
+            attached.add(video);
+            attach(video, url, message => log(`v${i + 1} ${message}`)).then(
+                () => {
+                    // A restart may have replaced the element meanwhile.
+                    if (videoRefs.current[i] !== video) return;
+                    primedRef.current[i] = true;
+                    setPrimed([...primedRef.current]);
+                },
+                (e: Error) => {
+                    if (videoRefs.current[i] !== video) return;
+                    if (session > 0) {
+                        // The last resort after a restart: a fresh page, which always starts clean.
+                        log(`restart failed (${e.message}), reloading`);
+                        window.location.reload();
+                        return;
+                    }
+                    log(`load failed: ${e.message}`);
+                    setError(e.message);
+                },
+            );
+        });
+    }, [fetched, session, log]);
 
     // Turning the screen off, switching apps or coming back with the back button
     // all start the page over at the first video. Phones suspend video while the
@@ -286,7 +342,10 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                 video.removeAttribute("src");
                 video.load();
             }
-            setReady(false);
+            primedRef.current = [];
+            setPrimed([]);
+            holdRef.current = null;
+            setHold(null);
             setSession(n => n + 1);
         };
         const onVisibilityChange = () => {
@@ -319,36 +378,36 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
         };
     }, [ready, log]);
 
+    // A restart that has not brought the opening videos back in time reloads the page.
     useEffect(() => {
         if (session === 0) return;
-        let cancelled = false;
-        const startedAt = performance.now();
-        const videos = videoRefs.current.filter((v): v is HTMLVideoElement => v != null);
-        const revive = Promise.all(
-            videos.map((video, i) => attach(video, urlsRef.current[i], message => log(`v${i + 1} ${message}`))),
-        );
-        const timeout = wait(REVIVE_TIMEOUT_MS).then(() => {
-            throw new Error("took too long");
-        });
-        Promise.race([revive, timeout])
-            .then(() => {
-                if (cancelled) return;
-                log(
-                    `restarted in ${Math.round(performance.now() - startedAt)} ms, ` +
-                        `states ${videos.map(v => v.readyState).join("")}`,
-                );
-                setReady(true);
-            })
-            .catch((e: Error) => {
-                if (cancelled) return;
-                // The last resort: a fresh page, which always starts clean.
-                log(`restart failed (${e.message}), reloading`);
-                window.location.reload();
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [session, log]);
+        if (ready) {
+            log(`restarted, states ${videoRefs.current.map(v => v?.readyState ?? "-").join("")}`);
+            return;
+        }
+        const timer = window.setTimeout(() => {
+            log("restart took too long, reloading");
+            window.location.reload();
+        }, REVIVE_TIMEOUT_MS);
+        return () => clearTimeout(timer);
+    }, [session, ready, log]);
+
+    // The video being waited for has arrived: the page opens on its first frame, so
+    // it never starts partway through or catches up on screen.
+    useEffect(() => {
+        // Once only: later arrivals re-run this, and must not move the page again.
+        if (!hold || !primed[hold.index] || holdRef.current !== hold.index) return;
+        const section = sectionRef.current;
+        if (!section) return;
+        const rect = section.getBoundingClientRect();
+        const lap = rect.height - window.innerHeight;
+        const top = window.scrollY + rect.top + videoStart(hold.index, sources.length) * lap;
+        log(`v${hold.index + 1} arrived, opening at its start`);
+        holdRef.current = null;
+        snapRef.current = true;
+        window.scrollTo({ top, behavior: "instant" });
+        wakeRef.current?.();
+    }, [hold, primed, sources.length, log]);
 
     // Scroll drives a playhead that eases toward it; each frame, every visible
     // video is styled and seeked straight through the DOM, with no React render.
@@ -379,14 +438,16 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
         const wrapAtEnd = () => {
             const rect = section.getBoundingClientRect();
             const lap = rect.height - window.innerHeight;
-            if (lap <= 0 || -rect.top < lap) return;
+            if (holdRef.current != null || lap <= 0 || -rect.top < lap) return;
             window.scrollTo({ top: window.scrollY - lap, behavior: "instant" });
             if (!Number.isNaN(shown)) shown -= 1;
         };
 
         const tick = () => {
             frame = 0;
-            shown = Number.isNaN(shown) || reduceMotion ? target : shown + (target - shown) * EASE;
+            const snap = snapRef.current;
+            snapRef.current = false;
+            shown = Number.isNaN(shown) || reduceMotion || snap ? target : shown + (target - shown) * EASE;
             if (Math.abs(target - shown) < 0.0005) shown = target;
 
             const { layers, dip } = loopLayers(shown, videos.length, {
@@ -398,6 +459,11 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
 
             layers.forEach((layer, i) => {
                 const video = videos[i];
+                // Not here yet: kept out of sight, under the curtain that waits for it.
+                if (!primedRef.current[i]) {
+                    video.style.visibility = "hidden";
+                    return;
+                }
                 video.style.visibility = layer.visible ? "visible" : "hidden";
                 if (!layer.visible) {
                     // Parked out of sight on the frame it will be needed at, one seek
@@ -438,7 +504,8 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                 const video = videos[overlay.sceneIndex];
                 if (!element || !layer || !video) return;
 
-                const amount = layer.visible
+                const amount =
+                    layer.visible && primedRef.current[overlay.sceneIndex]
                     ? revealAmount(layer.playhead, overlay.revealAt, REVEAL_SPAN) * layer.presence
                     : 0;
                 element.style.visibility = amount > 0 ? "visible" : "hidden";
@@ -477,10 +544,24 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
             if (!settled) frame = requestAnimationFrame(tick);
         };
 
+        // Scrolled to where a video that has not arrived would start to show: the page
+        // holds there under a curtain until it is ready.
+        const holdIfAhead = () => {
+            if (holdRef.current != null) return;
+            let next = 0;
+            while (next < videos.length && primedRef.current[next]) next++;
+            if (next >= videos.length || target <= revealPosition(next, videos.length, transition)) return;
+            holdRef.current = next;
+            log(`v${next + 1} not here yet, holding`);
+            setHold({ index: next, id: performance.now() });
+        };
+
         const wake = () => {
             measure();
+            holdIfAhead();
             if (!frame) frame = requestAnimationFrame(tick);
         };
+        wakeRef.current = wake;
         const onScroll = () => {
             wrapAtEnd();
             wake();
@@ -520,6 +601,7 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
         window.addEventListener("scroll", onScroll, { passive: true });
         window.addEventListener("resize", wake);
         return () => {
+            wakeRef.current = null;
             clearInterval(watchdog);
             window.removeEventListener("scroll", onScroll);
             window.removeEventListener("resize", wake);
@@ -535,9 +617,23 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                 // A fresh curtain for each restart, over the videos while they come back.
                 key={session}
                 ready={ready || error != null}
-                progress={session > 0 ? 1 : loaded}
+                progress={
+                    session > 0
+                        ? 1
+                        : Array.from({ length: opening }, (_, i) => loaded[i] ?? 0).reduce((a, b) => a + b, 0) /
+                          Math.max(1, opening)
+                }
                 active={isMobilePortrait}
             />
+            {hold && (
+                <ScrollVideoCurtain
+                    key={`hold-${hold.id}`}
+                    ready={primed[hold.index] === true || error != null}
+                    progress={loaded[hold.index] ?? 0}
+                    active={isMobilePortrait}
+                    fadeIn
+                />
+            )}
             <section
                 ref={sectionRef}
                 className="relative"

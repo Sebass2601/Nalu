@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { coverPoint, loopLayers, revealAmount, scrollProgress } from "./scrollVideoTimeline";
+import { coverPoint, loopLayers, revealAmount, revealPosition, scrollProgress, videoStart } from "./scrollVideoTimeline";
 
 // The sums behind `ScrollVideo`: where the page is in its scroll, and what each
 // stacked video should be doing there. A mistake here shows up as a jump or a
@@ -167,5 +167,39 @@ describe("coverPoint", () => {
         expect(left).toBeCloseTo(1440);
         expect(top).toBeCloseTo(450);
         expect(coverPoint({ x: 0.5, y: 0 }, frame, { width: 1440, height: 900 }).top).toBeCloseTo(-830);
+    });
+});
+
+// Where a video first needs to be on screen, and where it starts: what lets the
+// page hold a video that has not arrived yet, and then open it on its first frame.
+describe("revealPosition and videoStart", () => {
+    const options = { transition: 0.3, maxBlur: 24 };
+    const count = 8;
+
+    test("a video is hidden just before its reveal position and showing just after", () => {
+        for (let index = 1; index < count; index++) {
+            const at = revealPosition(index, count, options.transition);
+            expect(loopLayers(at - 1e-6, count, options).layers[index].visible).toBe(false);
+            expect(loopLayers(at + 1e-6, count, options).layers[index].visible).toBe(true);
+        }
+    });
+
+    test("it is revealed inside the transition before it, after the previous video ends", () => {
+        const at = revealPosition(4, count, options.transition);
+        expect(at).toBeGreaterThan(videoStart(3, count) + 1 / (count * 1.3));
+        expect(at).toBeLessThan(videoStart(4, count));
+    });
+
+    test("its start is its first frame, fully on screen", () => {
+        const layer = loopLayers(videoStart(5, count), count, options).layers[5];
+        expect(layer).toMatchObject({ playhead: 0, opacity: 1, visible: true });
+    });
+
+    test("with no transition, a video is revealed where it starts", () => {
+        expect(revealPosition(3, count, 0)).toBeCloseTo(videoStart(3, count));
+    });
+
+    test("the first video is needed from the very top", () => {
+        expect(revealPosition(0, count, options.transition)).toBe(0);
     });
 });
