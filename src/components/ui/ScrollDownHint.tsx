@@ -62,7 +62,9 @@ export function ScrollDownHint({ ready, dismissed }: { ready: boolean; dismissed
                 <span className="indent-[0.1em] text-[22px] font-semibold tracking-widest text-ink-bright uppercase min-[380px]:text-2xl">
                     Toca la pantalla
                 </span>
-                <span className="text-[15px] tracking-[0.2em] text-ink uppercase min-[380px]:text-base">para explorar los cursos</span>
+                <span className="text-[15px] tracking-[0.12em] text-ink uppercase min-[380px]:text-base min-[380px]:tracking-[0.2em]">
+                    para ver los tipos de curso
+                </span>
                 <PointerIcon
                     aria-hidden
                     className="mt-1 size-12 animate-tap text-ink motion-reduce:animate-none"
