@@ -1,6 +1,8 @@
 import MultiLayerParallax from "@/components/ui/MultiLayerParallax";
 import { HOTSPOTS, type Entrance } from "@/components/ui/parallaxEntrances";
 import { CastleWelcomePopup } from "@/app/features/categories/components/CastleWelcomePopup";
+import { CastleScrollVideo } from "@/app/features/categories/components/CastleScrollVideo";
+import { PhoneOrDesktop } from "@/components/ui/PhoneOrDesktop";
 import { Cinzel } from "next/font/google";
 import { cacheTag } from "next/cache";
 import { db } from "@/drizzle/db";
@@ -15,6 +17,10 @@ const cinzel = Cinzel({ subsets: ["latin"] });
 // category. It sat at `/` until the salon took that place. The salon's course
 // doorway now goes straight to the catalogue, so this is reached from the navbar
 // instead; the central entrance below still leads back to the salon.
+//
+// Two versions of it. Computers, tablets and phones held sideways get the
+// painting to pan across; a phone held upright gets the castle as videos that
+// play as the page scrolls, one room per category (see CastleScrollVideo).
 //
 // Doorways that are not categories at all: their wording and destination are
 // fixed here, and the category assignment skips straight past them.
@@ -36,15 +42,22 @@ export default async function FetchCourses() {
 
   return (
     <main className={cinzel.className}>
-      <MultiLayerParallax
-        background="/parallax/layer_1.webp"
-        foreground="/parallax/layer_2.webp"
-        entrances={assignEntrances(categories)}
+      <PhoneOrDesktop
+        phone={<CastleScrollVideo />}
+        desktop={
+          <>
+            <MultiLayerParallax
+              background="/parallax/layer_1.webp"
+              foreground="/parallax/layer_2.webp"
+              entrances={assignEntrances(categories)}
+            />
+            {/* Tells a first-time visitor what the plaques are — a castle
+                covered in signs gives no hint that each one is a category.
+                Once per visit, after the artwork has loaded. */}
+            <CastleWelcomePopup />
+          </>
+        }
       />
-      {/* Tells a first-time visitor what the plaques are — a castle covered
-          in signs gives no hint that each one is a category. Once per visit,
-          after the artwork has loaded. */}
-      <CastleWelcomePopup />
     </main>
   );
 }

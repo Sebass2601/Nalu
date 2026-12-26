@@ -1,7 +1,7 @@
 "use client";
 
-import { type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { MOBILE_PORTRAIT_QUERY } from "./MobileOnly";
+import { type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { MOBILE_PORTRAIT_QUERY, useMediaQuery } from "./PhoneOrDesktop";
 import { coverPoint, loopLayers, revealAmount, scrollProgress } from "./scrollVideoTimeline";
 import { ScrollDownHint } from "./ScrollDownHint";
 import { ScrollVideoCurtain } from "./ScrollVideoCurtain";
@@ -603,23 +603,6 @@ export function ScrollVideo({ scenes, vhPerVideo = 300, vhPerTransition = 90, ma
                 </div>
             </section>
         </>
-    );
-}
-
-// Whether a media query matches, kept up to date. False on the server, which cannot know.
-function useMediaQuery(query: string) {
-    const subscribe = useCallback(
-        (onChange: () => void) => {
-            const list = window.matchMedia(query);
-            list.addEventListener("change", onChange);
-            return () => list.removeEventListener("change", onChange);
-        },
-        [query],
-    );
-    return useSyncExternalStore(
-        subscribe,
-        () => window.matchMedia(query).matches,
-        () => false,
     );
 }
 

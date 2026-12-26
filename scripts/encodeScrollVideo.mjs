@@ -1,6 +1,6 @@
 // Encodes a video for scroll scrubbing (`ScrollVideo`), then checks the result.
 //
-//   pnpm video:encode-scroll art/scroll-test/castillo-1.mp4 public/scroll-test/video-1.mp4
+//   pnpm video:encode-scroll art/scroll-test/castillo-1.mp4 public/castle-videos/video-1.mp4
 //
 // The settings that matter are a short keyframe interval and no B-frames. A normal
 // MP4 stores a full picture only every few seconds; reaching any other frame means

@@ -1,22 +1,17 @@
-import type { Metadata } from "next";
 import { cacheTag } from "next/cache";
 import { inArray } from "drizzle-orm";
 import { ScrollVideo, type ScrollScene } from "@/components/ui/ScrollVideo";
 import CategoryButton from "@/components/ui/CategoryButton";
-import { MobileOnly } from "@/components/ui/MobileOnly";
-import { cinzel } from "@/components/ui/fonts";
 import { db } from "@/drizzle/db";
 import { CategoryTable } from "@/drizzle/schema";
-import { getCategoryGlobalTag } from "@/app/features/categories/db/cache/categories";
+import { getCategoryGlobalTag } from "../db/cache/categories";
 
-// Sandbox for the scroll-driven castle videos, kept off the real pages until it is approved.
-export const metadata: Metadata = {
-    title: "Prueba de video",
-    robots: { index: false, follow: false },
-};
+// The castle on a phone: instead of the panning painting, scrolling walks through
+// the approach and then one room per category, on a loop. Each room shows its
+// category's description and a "Ver Cursos" button.
 
-// The approach to the castle, before the rooms.
-const INTRO_VIDEO = "/scroll-test/video-1.mp4";
+// The approach to the castle, before the rooms. Encoded with `pnpm video:encode-scroll`.
+const INTRO_VIDEO = "/castle-videos/video-1.mp4";
 
 // One room per category, in walking order. Categories are matched by id, which a
 // rename in the admin does not change; the title shown is the category's
@@ -24,19 +19,19 @@ const INTRO_VIDEO = "/scroll-test/video-1.mp4";
 // room's frame (fractions of its width and height), on whatever the room centres on.
 const ROOMS = [
     // El Observatorio de los Oráculos
-    { video: "/scroll-test/video-2.mp4", categoryId: "985005ee-cc3d-4307-9227-09bf83efea05", button: { x: 0.5, y: 0.74 } },
+    { video: "/castle-videos/video-2.mp4", categoryId: "985005ee-cc3d-4307-9227-09bf83efea05", button: { x: 0.5, y: 0.74 } },
     // El Salón de las Inteligencias Mágicas
-    { video: "/scroll-test/video-3.mp4", categoryId: "4fbb2ff0-e395-4ac8-bc41-45fc78a042e9", button: { x: 0.5, y: 0.62 } },
+    { video: "/castle-videos/video-3.mp4", categoryId: "4fbb2ff0-e395-4ac8-bc41-45fc78a042e9", button: { x: 0.5, y: 0.62 } },
     // La Torre del Tiempo
-    { video: "/scroll-test/video-4.mp4", categoryId: "910db7e6-b0f7-4148-9f03-e02dca7286d7", button: { x: 0.5, y: 0.8 } },
+    { video: "/castle-videos/video-4.mp4", categoryId: "910db7e6-b0f7-4148-9f03-e02dca7286d7", button: { x: 0.5, y: 0.8 } },
     // La Biblioteca de los Números
-    { video: "/scroll-test/video-5.mp4", categoryId: "b006c07f-3f78-42e1-950e-1dec123ae835", button: { x: 0.5, y: 0.66 } },
+    { video: "/castle-videos/video-5.mp4", categoryId: "b006c07f-3f78-42e1-950e-1dec123ae835", button: { x: 0.5, y: 0.66 } },
     // El Reino Escondido
-    { video: "/scroll-test/video-6.mp4", categoryId: "0f077991-d335-46f2-86c1-4bca3e4cea37", button: { x: 0.5, y: 0.72 } },
+    { video: "/castle-videos/video-6.mp4", categoryId: "0f077991-d335-46f2-86c1-4bca3e4cea37", button: { x: 0.5, y: 0.72 } },
     // El Santuario Dracónico
-    { video: "/scroll-test/video-7.mp4", categoryId: "ff461a15-0fc6-4572-bd43-89983052512d", button: { x: 0.5, y: 0.8 } },
+    { video: "/castle-videos/video-7.mp4", categoryId: "ff461a15-0fc6-4572-bd43-89983052512d", button: { x: 0.5, y: 0.8 } },
     // La Galería de las Artes Mágicas
-    { video: "/scroll-test/video-8.mp4", categoryId: "b6bb2614-39e4-43cc-9796-4e3602805e6f", button: { x: 0.5, y: 0.8 } },
+    { video: "/castle-videos/video-8.mp4", categoryId: "b6bb2614-39e4-43cc-9796-4e3602805e6f", button: { x: 0.5, y: 0.8 } },
 ];
 
 // Where each room's title sits in its frame, and how far through the room's video
@@ -44,7 +39,7 @@ const ROOMS = [
 const TITLE_AT = { x: 0.5, y: 0.2 };
 const REVEAL_AT = 0.25;
 
-export default async function ScrollVideoTestPage() {
+export async function CastleScrollVideo() {
     const categories = new Map(
         (await getRoomCategories(ROOMS.map(room => room.categoryId))).map(category => [category.id, category]),
     );
@@ -78,25 +73,7 @@ export default async function ScrollVideoTestPage() {
         }),
     ];
 
-    return (
-        <main className={cinzel.className}>
-            <MobileOnly notice={<DesktopNotice />}>
-                <ScrollVideo scenes={scenes} />
-            </MobileOnly>
-        </main>
-    );
-}
-
-// What computers, tablets and phones held sideways see instead.
-function DesktopNotice() {
-    return (
-        <section className="flex min-h-dvh flex-col items-center justify-center gap-4 px-8 text-center">
-            <h1 className="text-2xl tracking-widest text-gold uppercase">Experiencia para móviles</h1>
-            <p className="max-w-md text-lg leading-relaxed tracking-wide text-ink-bright">
-                Esta página está pensada para verse en un teléfono en posición vertical.
-            </p>
-        </section>
-    );
+    return <ScrollVideo scenes={scenes} />;
 }
 
 // A heading band rather than a plaque: it spans the screen and fades out at both ends,
