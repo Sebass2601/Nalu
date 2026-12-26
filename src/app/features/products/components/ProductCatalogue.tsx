@@ -42,8 +42,8 @@ export function CatalogueShell({ children }: { children: React.ReactNode }) {
     );
 }
 
-// Nav, heading and the grid of cards. `current` is the plaque to light up: a
-// category id, or "all" for the full catalogue.
+// Nav, heading and the grid of cards. `current` is the category marked in the
+// switcher: a category id, or "all" for the full catalogue.
 export function Catalogue({
     current,
     title,
@@ -60,7 +60,9 @@ export function Catalogue({
     return (
         <>
             <CategoryNav current={current} />
-            <h1 className="text-4xl tracking-widest text-ink mb-2 text-center">
+            {/* A step smaller on a phone: category pages are headed by their
+                description, and the longest runs to several lines there. */}
+            <h1 className="mb-2 text-center text-[28px] leading-tight tracking-wider text-balance text-ink sm:text-4xl sm:tracking-widest">
                 {title}
             </h1>
             {description && (
@@ -101,28 +103,9 @@ export function Catalogue({
 export function CatalogueSkeleton() {
     return (
         <div className="animate-pulse">
-            {/* Phone: plaques running off the right edge, left-aligned and at
-                the taller size CategoryNav gives them there. Uneven widths
-                because "Todos" is a short word standing next to category
-                names — a row of five identical pills reads as a placeholder
-                for something else. */}
-            <nav className="mb-6 flex gap-2 overflow-hidden px-1 pb-2 lg:hidden">
-                {["w-28", "w-64", "w-48"].map(width => (
-                    <div
-                        key={width}
-                        className={`h-12 shrink-0 rounded-full bg-gold/10 ${width}`}
-                    />
-                ))}
-            </nav>
-
-            {/* Wide screens: the wrapped, centred row. */}
-            <nav className="mb-8 hidden flex-wrap justify-center gap-2 lg:flex">
-                {Array.from({ length: 5 }, (_, index) => (
-                    <div
-                        key={index}
-                        className="h-10 w-40 rounded-full bg-gold/10"
-                    />
-                ))}
+            {/* The "Seleccionar categoría" button, at its size. */}
+            <nav className="mb-8">
+                <div className="mx-auto h-13 w-full max-w-sm rounded-full bg-gold/10" />
             </nav>
 
             <div className="mx-auto h-8 w-64 rounded bg-gold/20" />

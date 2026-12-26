@@ -84,12 +84,15 @@ async function CategoryProducts({
     if (category == null) return notFound();
 
     const products = await getCategoryProducts(categoryId);
+    // Headed by its description (what it teaches: "Tarot y Runas"), the same
+    // words the category switcher lists it by, falling back to its name while it
+    // has none. No line under it, which would only repeat the heading.
+    const description = category.description?.trim();
 
     return (
         <Catalogue
             current={category.id}
-            title={category.name}
-            description={category.description}
+            title={description || category.name}
             products={products}
             emptyMessage="Aún no hay cursos disponibles en esta categoría."
         />
