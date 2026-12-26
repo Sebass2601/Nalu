@@ -168,6 +168,7 @@
    */
   --animate-drift-out-left: drift-out-left 2.2s ease-in-out infinite;
   --animate-drift-out-right: drift-out-right 2.2s ease-in-out infinite;
+  --animate-drift-down: drift-down 2.2s ease-in-out infinite;
 
   @keyframes drift-out-left {
     0%,
@@ -186,6 +187,17 @@
     }
     50% {
       transform: translateX(0.3rem);
+    }
+  }
+
+  /* The same drift, downward: the arrow under the scroll videos' first-visit hint. */
+  @keyframes drift-down {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(0.3rem);
     }
   }
 

@@ -13,6 +13,7 @@
     "db:migrate": "drizzle-kit migrate",
     "r2:orphans": "node --env-file=.env src/drizzle/findOrphanVideos.mjs",
     "video:encode": "node scripts/encodeLessonVideo.mjs",
+    "video:encode-scroll": "node scripts/encodeScrollVideo.mjs",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
