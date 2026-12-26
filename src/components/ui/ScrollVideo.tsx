@@ -88,6 +88,54 @@ function frameShown(video: HTMLMediaElement, timeout: number) {
     });
 }
 
+type Download = {
+    /** The in-memory copy, once it has arrived. */
+    url: Promise<string>;
+    /** How much has arrived, 0 to 1. */
+    fraction: number;
+    /** Told whenever `fraction` moves on by a whole percent. */
+    listeners: Set<(fraction: number) => void>;
+};
+
+// Every video downloaded during this visit, by file. Kept, and never released, for
+// as long as the page is open: Next keeps the castle page alive but hidden while
+// the visitor looks at another section, with its <video> elements still pointing at
+// these copies. Releasing them on the way out left those elements pointing at
+// nothing, which on an iPhone shows as a blank blue screen on the way back. Kept
+// here, a return (or a remount) reuses them instead of downloading 60 MB again.
+const downloads = new Map<string, Download>();
+
+function download(src: string): Download {
+    const existing = downloads.get(src);
+    if (existing) return existing;
+    const entry: Download = { url: Promise.resolve(""), fraction: 0, listeners: new Set() };
+    entry.url = (async () => {
+        const response = await fetch(src);
+        if (!response.ok || !response.body) throw new Error(`${src} (${response.status})`);
+        const total = Number(response.headers.get("content-length")) || 0;
+        const reader = response.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let received = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            // Told only when the whole percent changes, not on every chunk.
+            const fraction = total ? Math.floor((received / total) * 100) / 100 : 0;
+            if (fraction !== entry.fraction) {
+                entry.fraction = fraction;
+                entry.listeners.forEach(listener => listener(fraction));
+            }
+        }
+        return URL.createObjectURL(new Blob(chunks, { type: "video/mp4" }));
+    })();
+    // A failed download is forgotten, so the next visit to the page tries again.
+    entry.url.catch(() => downloads.delete(src));
+    downloads.set(src, entry);
+    return entry;
+}
+
 /**
  * Loads `url` into `video` and leaves it paused on its first frame, ready to seek.
  * Also used to bring a video back after the phone has slept, with the same `url`.
@@ -237,41 +285,29 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
     const [started, setStarted] = useState(false);
     if (isMobilePortrait && !started) setStarted(true);
 
-    // Each file is downloaded whole into memory before it is shown. Seeking a
-    // streamed video asks the server for a new byte range on every jump, which is
-    // what makes scrubbing backwards stutter; a local copy seeks instantly.
+    // Each file is downloaded whole into memory before it is shown, so it starts at
+    // once and never stalls to buffer (see `download`).
     // The opening videos download together; the rest follow one at a time, in order,
-    // so the next one the visitor reaches is always the one arriving first.
+    // so the next one the visitor reaches is always the one arriving first. Leaving
+    // the page stops only the listening: a download under way carries on, and is
+    // waiting on the way back.
     useEffect(() => {
         if (!started) return;
         let cancelled = false;
-        const abort = new AbortController();
-        const objectUrls: string[] = [];
+        const unsubscribes: (() => void)[] = [];
 
-        async function download(src: string, i: number) {
-            const response = await fetch(src, { signal: abort.signal });
-            if (!response.ok || !response.body) throw new Error(`${src} (${response.status})`);
-            const total = Number(response.headers.get("content-length")) || 0;
-            const reader = response.body.getReader();
-            const chunks: Uint8Array<ArrayBuffer>[] = [];
-            let received = 0;
-            let percent = 0;
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                chunks.push(value);
-                received += value.length;
-                // Rendered only when the whole percent changes, not on every chunk.
-                const now = total ? Math.floor((received / total) * 100) : 0;
-                if (now !== percent && !cancelled) {
-                    percent = now;
-                    setLoaded(previous => Object.assign([...previous], { [i]: now / 100 }));
-                }
-            }
+        async function fetchInto(src: string, i: number) {
+            const entry = download(src);
+            const report = (fraction: number) => {
+                if (!cancelled) setLoaded(previous => Object.assign([...previous], { [i]: fraction }));
+            };
+            report(entry.fraction);
+            entry.listeners.add(report);
+            unsubscribes.push(() => entry.listeners.delete(report));
+            const url = await entry.url;
+            entry.listeners.delete(report);
             if (cancelled) return;
-
-            const url = URL.createObjectURL(new Blob(chunks, { type: "video/mp4" }));
-            objectUrls.push(url);
+            report(1);
             urlsRef.current[i] = url;
             setFetched(n => n + 1);
         }
@@ -279,10 +315,10 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
         const startedAt = performance.now();
         const elapsed = () => `${Math.round(performance.now() - startedAt)} ms`;
         (async () => {
-            await Promise.all(sources.slice(0, opening).map((src, i) => download(src, i)));
-            log(`opening videos downloaded in ${elapsed()}`);
-            for (let i = opening; i < sources.length && !cancelled; i++) await download(sources[i], i);
-            log(`all downloaded in ${elapsed()}`);
+            await Promise.all(sources.slice(0, opening).map((src, i) => fetchInto(src, i)));
+            log(`opening videos in ${elapsed()}`);
+            for (let i = opening; i < sources.length && !cancelled; i++) await fetchInto(sources[i], i);
+            log(`all videos in ${elapsed()}`);
         })().catch((e: Error) => {
             if (cancelled) return;
             log(`download failed: ${e.message}`);
@@ -291,9 +327,7 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
 
         return () => {
             cancelled = true;
-            abort.abort();
-            objectUrls.forEach(url => URL.revokeObjectURL(url));
-            urlsRef.current = [];
+            unsubscribes.forEach(unsubscribe => unsubscribe());
         };
         // `sourceKey` stands in for `sources`, whose identity may change each render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -413,8 +447,14 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
         let transitionStart = 0;
         let frame = 0;
 
-        // Every time the videos become ready, they start from the castle, standing still.
+        // Every time the videos become ready, they start from the castle, standing still:
+        // also on the way back from another section, where they may have been left
+        // anywhere.
         window.scrollTo({ top: 0, behavior: "instant" });
+        videos.forEach((video, i) => {
+            if (!primedRef.current[i] || video.seeking) return;
+            if (Math.abs(video.currentTime - FIRST_FRAME) > 0.01) seekTo(video, FIRST_FRAME);
+        });
 
         const playhead = (video: HTMLVideoElement) =>
             video.duration > 0 ? Math.min(1, video.currentTime / video.duration) : 0;
@@ -615,7 +655,11 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
             clearInterval(watchdog);
             window.removeEventListener("resize", wake);
             cancelAnimationFrame(frame);
-            videos.forEach(video => allowed.delete(video));
+            // Leaving the page (or a restart): nothing plays on unseen.
+            videos.forEach(video => {
+                allowed.delete(video);
+                video.pause();
+            });
         };
         // `overlays` is rebuilt each render from `scenes`, which only change with `sourceKey`.
         // eslint-disable-next-line react-hooks/exhaustive-deps
