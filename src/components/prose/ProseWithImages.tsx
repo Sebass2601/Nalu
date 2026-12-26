@@ -1,7 +1,11 @@
 import { Fragment } from "react";
 
 import { cn } from "@/lib/utils";
-import { ImageGallery, type GalleryImage } from "./ImageGallery";
+import {
+    ImageGallery,
+    type GalleryImage,
+    type PagedGallery,
+} from "./ImageGallery";
 import { splitIntoBoldSegments } from "./inlineBold";
 import { splitIntoParagraphs } from "./paragraphs";
 
@@ -74,9 +78,12 @@ function Paragraph({ text, className }: { text: string; className?: string }) {
 export function ProseWithImages({
     content,
     images,
+    paged,
 }: {
     content: string | null;
     images: GalleryImage[];
+    // Present when the text is being cut into pages of a fixed height.
+    paged?: PagedGallery;
 }) {
     const paragraphs = splitIntoParagraphs(content);
 
@@ -93,8 +100,20 @@ export function ProseWithImages({
     // nothing. It discourages lifting the text wholesale; it is not a lock — the
     // words are in the HTML either way — so nothing here depends on it holding.
     return (
-        <div className="flex select-none flex-col gap-4 font-sans text-base leading-relaxed tracking-normal text-ink-body">
-            {lead && <Paragraph text={lead} />}
+        <div
+            className={cn(
+                "select-none font-sans text-base leading-relaxed tracking-normal text-ink-body",
+                // Plain blocks when paged: Safari will not break a flex
+                // container across columns, which is what a page is.
+                !paged && "flex flex-col gap-4",
+            )}
+        >
+            {lead && (
+                <Paragraph
+                    text={lead}
+                    className={paged && "mb-4"}
+                />
+            )}
 
             {/* The float and the text it wraps around must share one container,
                 or the text has nothing to wrap against. The `after:` clearfix
@@ -102,7 +121,7 @@ export function ProseWithImages({
                 picture from spilling past the end of the text and over whatever
                 sits below it. */}
             <div className="after:block after:clear-both after:content-['']">
-                <ImageGallery images={images} />
+                <ImageGallery images={images} paged={paged} />
                 {rest.map((paragraph, index) => (
                     <Paragraph
                         key={index}

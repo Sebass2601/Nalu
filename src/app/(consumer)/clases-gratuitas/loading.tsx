@@ -18,13 +18,13 @@ export default function LoadingFreeClasses() {
         <main className={`${cinzel.className} relative min-h-screen w-full`}>
             <CarvedBackdrop />
 
-            <div className="mx-auto max-w-6xl px-4 pt-32 pb-16">
+            <div className="mx-auto max-w-6xl px-4 pt-26 pb-16">
                 {/* Real, not a grey bar. It goes to the same place whatever the
                     page turns out to hold, so there is no reason to make
                     somebody wait for it — and a way out is the one thing worth
                     having while everything else is still arriving. */}
-                <BackLink href="/mas" className="mb-8">
-                    Volver al salón
+                <BackLink href="/" className="mb-8">
+                    Volver al castillo
                 </BackLink>
 
                 <h1 className="mb-8 text-center text-4xl tracking-widest text-ink">

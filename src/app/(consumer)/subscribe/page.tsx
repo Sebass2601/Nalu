@@ -32,7 +32,7 @@ export default function SubscribePage() {
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto w-full max-w-4xl px-4 pt-28 pb-8 sm:pt-32">
+            <div className="mx-auto w-full max-w-4xl px-4 pt-22 pb-8 sm:pt-26">
                 <div className="flex flex-col items-center gap-3 text-center">
                     <p className="text-sm tracking-[0.3em] text-ink-body uppercase">
                         Suscripción

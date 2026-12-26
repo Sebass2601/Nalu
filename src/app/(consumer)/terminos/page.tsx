@@ -39,9 +39,9 @@ export default function TermsPage() {
         <main className={`${cinzel.className} relative min-h-screen w-full`}>
             <CarvedBackdrop />
 
-            <div className="mx-auto w-full max-w-3xl px-4 pt-32 pb-24">
-                <BackLink href="/mas" className="mb-8">
-                    Volver al salón
+            <div className="mx-auto w-full max-w-3xl px-4 pt-26 pb-24">
+                <BackLink href="/" className="mb-8">
+                    Volver al castillo
                 </BackLink>
 
                 <header className="mb-10 flex flex-col gap-3">
@@ -287,7 +287,7 @@ export default function TermsPage() {
 // over body copy that stays in the Geist set on the panel around it.
 //
 // `id` makes a clause linkable — the cookie notice points at #cookies — and
-// `scroll-mt-32` stops the fixed 96px navbar covering its heading on arrival.
+// `scroll-mt-26` stops the fixed 72px navbar covering its heading on arrival.
 function Section({
     id,
     title,
@@ -298,7 +298,7 @@ function Section({
     children: ReactNode;
 }) {
     return (
-        <section id={id} className="flex scroll-mt-32 flex-col gap-3">
+        <section id={id} className="flex scroll-mt-26 flex-col gap-3">
             <h2
                 className={`${cinzel.className} text-xl tracking-wide text-ink-bright sm:text-2xl`}
             >

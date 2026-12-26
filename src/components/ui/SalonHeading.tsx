@@ -14,7 +14,7 @@ import { cinzel } from "./fonts"
 // this was drawn from uses it.
 //
 // The whole block runs about 240px tall, which is what the page positions it by.
-// The figure that matters is the navbar: the fixed 96px bar has to clear the top
+// The figure that matters is the navbar: the fixed 72px bar has to clear the top
 // of this block when the page opens, with the camera still at its resting
 // position. Panning may slide the heading behind the bar afterwards — that was a
 // deliberate call, since no position in the arch survives a full pan on every

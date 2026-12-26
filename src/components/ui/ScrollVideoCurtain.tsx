@@ -22,7 +22,8 @@ export function ScrollVideoCurtain({
     fadeIn = false,
 }: {
     ready: boolean;
-    progress: number;
+    /** How much has arrived, 0 to 1, written under the ring. Left out, only the ring turns. */
+    progress?: number;
     /** False while the page is showing its desktop notice instead; the scroll is then left alone. */
     active: boolean;
     /** Fades in rather than starting opaque, for a curtain raised over a page already in use. */
@@ -90,9 +91,11 @@ export function ScrollVideoCurtain({
                     aria-hidden
                     className="size-9 animate-ring-spin rounded-full border-2 border-gold/25 border-t-gold motion-reduce:animate-ring-pulse"
                 />
-                <span aria-hidden className="-mt-3 text-sm tracking-widest text-gold/80 tabular-nums">
-                    {Math.round(progress * 100)}%
-                </span>
+                {progress != null && (
+                    <span aria-hidden className="-mt-3 text-sm tracking-widest text-gold/80 tabular-nums">
+                        {Math.round(progress * 100)}%
+                    </span>
+                )}
             </div>
         </div>
     );

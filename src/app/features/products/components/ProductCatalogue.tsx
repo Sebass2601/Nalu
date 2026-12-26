@@ -37,7 +37,7 @@ export function CatalogueShell({ children }: { children: React.ReactNode }) {
         >
             <CarvedBackdrop />
 
-            <div className="pt-32 px-4 max-w-6xl mx-auto pb-16">{children}</div>
+            <div className="pt-26 px-4 max-w-6xl mx-auto pb-16">{children}</div>
         </main>
     );
 }

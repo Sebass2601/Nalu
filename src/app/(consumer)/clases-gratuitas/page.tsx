@@ -37,17 +37,17 @@ export default function FreeClassesPage() {
         <main className={`${cinzel.className} relative min-h-screen w-full`}>
             <CarvedBackdrop />
 
-            <div className="mx-auto max-w-6xl px-4 pt-32 pb-16">
-                {/* Back to the salon, which is where the plaque that leads
-                    here lives. In the flow above the heading rather than pinned
+            <div className="mx-auto max-w-6xl px-4 pt-26 pb-16">
+                {/* Back to the castle while the salon, where the plaque that
+                    leads here lives, is hidden. In the flow above the heading rather than pinned
                     to a corner, the way the catalogue pages carry theirs.
 
                     This is the way out the side menu used to provide, before
                     /clases-gratuitas stopped being a reader with a frame around it —
                     a gallery has no menu to hang it off, so the page carries it
                     itself. */}
-                <BackLink href="/mas" className="mb-8">
-                    Volver al salón
+                <BackLink href="/" className="mb-8">
+                    Volver al castillo
                 </BackLink>
 
                 {/* The same words as the plaque that leads here, from the same

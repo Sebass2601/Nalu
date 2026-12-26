@@ -52,7 +52,7 @@ export function SideMenuFrame({
     menu,
     menuLabel,
     backHref = "/",
-    backLabel = "Volver al salón",
+    backLabel = "Volver al castillo",
     children,
 }: {
     menu: ReactNode;
@@ -97,7 +97,7 @@ export function SideMenuFrame({
     }, [isOpen, close]);
 
     return (
-        <div className="mx-auto w-full max-w-7xl px-4 pt-32 pb-16">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-26 pb-16">
             {/* This row has to sit in a specific slot in the stack, between two
                 things:
 
@@ -177,12 +177,12 @@ export function SideMenuFrame({
                     className={`
                         max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-40 max-lg:w-[85%] max-lg:max-w-xs
                         max-lg:overflow-y-auto max-lg:border-r max-lg:border-gold/40 max-lg:bg-[#0a1628]/95
-                        max-lg:p-4 max-lg:pt-48 max-lg:backdrop-blur-md
+                        max-lg:p-4 max-lg:pt-42 max-lg:backdrop-blur-md
                         max-lg:transition-transform max-lg:duration-300 max-lg:ease-out
                         ${isOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full"}
                         ${
                             isOpen
-                                ? "lg:sticky lg:top-32 lg:block lg:self-start lg:rounded-2xl lg:border lg:border-gold/40 lg:bg-[#0a1628]/70 lg:p-4 lg:backdrop-blur-md"
+                                ? "lg:sticky lg:top-26 lg:block lg:self-start lg:rounded-2xl lg:border lg:border-gold/40 lg:bg-[#0a1628]/70 lg:p-4 lg:backdrop-blur-md"
                                 : "lg:hidden"
                         }
                     `}

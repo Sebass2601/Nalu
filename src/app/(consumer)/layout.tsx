@@ -2,11 +2,13 @@ import { ReactNode, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Cinzel } from "next/font/google";
-import { getCurrentUser } from "@/app/features/users/actions/currentUser";
+import { CastleIcon } from "lucide-react";
 import { NavBarFrame } from "@/components/ui/NavBarFrame";
 import { NavItem } from "@/components/ui/NavItem";
 import { UserMenu } from "@/components/ui/UserMenu";
 import { ContactWidget } from "@/components/ui/ContactWidget";
+import { CornerStack } from "@/components/ui/CornerStack";
+import { SalonMenu } from "@/components/ui/SalonMenu";
 import { LegalFooter } from "@/components/ui/LegalFooter";
 import { SamhainAnnouncement } from "@/app/features/products/components/SamhainAnnouncement";
 import { VerifyEmailReminder } from "@/app/features/users/components/VerifyEmailReminder";
@@ -44,13 +46,18 @@ export default function ConsumerLayout({
             depends on the visitor being on the right one. Mounted here rather
             than in the root layout deliberately: the admin side is the school's
             own workspace, and a permanent floating mark over the course editor
-            is in the way rather than useful. */}
-        <ContactWidget />
-        {/* The admin panel's door, stacked above the contact mark, for admins
-            only. Its own boundary because it waits on the session. */}
-        <Suspense fallback={null}>
-            <AdminShortcut />
-        </Suspense>
+            is in the way rather than useful.
+
+            Going up from it: the menu of the school's other pages, and then the
+            admin's own two buttons, for admins only. Those have a boundary of
+            their own because they wait on the session. */}
+        <CornerStack>
+            <ContactWidget />
+            <SalonMenu />
+            <Suspense fallback={null}>
+                <AdminShortcut />
+            </Suspense>
+        </CornerStack>
         {/* The Samhain sale, announced once per visit on whichever page the
             visitor arrives at — which is why it lives here and not on the home
             page: people land on a course someone sent them a link to. It
@@ -75,31 +82,30 @@ function NavbarShell() {
     return <NavBarFrame />;
 }
 
-// The logo, and the row of doorways: words rather than icons, with a gold rule
-// between each so they read as separate buttons. On a phone the row is pushed
-// clear of the logo; from `sm` up it centres in the bar proper.
-async function Navbar() {
-    // The database user, not the session. `UserMenu` needs a picture that
-    // reflects the last upload rather than the one baked into the JWT at
-    // sign-in, and the same read answers the two questions this bar asks —
-    // whether anyone is signed in, and whether they are an admin.
-    const { user } = await getCurrentUser();
+// Three things and nothing else: the logo, the two doorways, and you (your
+// picture, or the way to sign in). With so little in it, each is drawn as large
+// as the 72px bar allows.
+function Navbar() {
     return (
         <NavBarFrame>
-            <div className={`${cinzel.className} flex h-full items-center`}>
-                <Link
-                    href="/"
-                    className="absolute top-1/2 left-2 inline-flex -translate-y-1/2 items-center sm:left-4"
-                >
+            {/* On a phone the doorways take the middle of whatever the two
+                corners leave; from `md` up there is room to spare, so they
+                centre in the bar itself. */}
+            <div
+                className={`${cinzel.className} flex h-full items-center justify-between px-2 sm:px-4 lg:px-8`}
+            >
+                <Link href="/" className="inline-flex shrink-0 items-center">
                     <Image
                         src="/nalu_logo.png"
                         alt="Nalu logo"
-                        width={64}
-                        height={64}
-                        className="h-18 w-18 lg:h-22 lg:w-22"
+                        // The largest it is drawn, so its thin lines stay sharp.
+                        width={80}
+                        height={80}
+                        // Scaled up into the empty margin the file carries.
+                        className="h-13.5 w-13.5 scale-120 sm:h-15 sm:w-15 lg:h-16.5 lg:w-16.5"
                         // Next 16 deprecated `priority` in favour of `preload`,
                         // but the docs steer to `loading="eager"` in most cases
-                        // and this is one: the mark is 88px wide and never the
+                        // and this is one: the mark is about 80px wide and never the
                         // largest thing painted, so it wants to skip lazy-loading
                         // without taking a preload slot. On the two parallax
                         // pages that slot belongs to the artwork, which is both
@@ -109,101 +115,25 @@ async function Navbar() {
                     />
                 </Link>
 
-                {/* On a phone the row is squeezed between two fixed corners —
-                    the logo on the left, the corner item on the right — so it
-                    is padded clear of both. The padding is what keeps it
-                    centred: `mx-auto` centres the padded box in the whole bar,
-                    so without the right side the row would drift into that
-                    corner. From `sm` up the left side gives way, letting the
-                    row centre in the bar proper.
-
-                    How much the RIGHT side gives way depends on what is in that
-                    corner, which is why this reads `user`. The two things
-                    `UserMenu` can put there are nothing like the same width: an
-                    avatar is a 48px disc, and "Iniciar sesión" is fourteen
-                    letters of Cinzel inside a pill. Reserving one number for
-                    both meant one of the two cases was always wrong — and it
-                    was the pill's, which overhung the last plaque on a phone
-                    and, because the reserve vanished at `sm`, overhung it worse
-                    on a tablet than on the phone the padding was written for.
-
-                    So: the avatar keeps the tight reserve it always had, and
-                    the pill gets its own.
-
-                    The pill's numbers are not guesses — they centre the row in
-                    the space actually left for it. Both corners are fixed
-                    distances from their own edge, measured in the browser: the
-                    logo ends 80px from the left (72px box at `left-2`), and the
-                    pill starts 116px from the right (a 96px pill at `right-4`
-                    inside a `px-1` wrapper). So the corridor between them has
-                    its middle at `width/2 - 18` — at EVERY width, since the two
-                    offsets are constants and the widths cancel.
-
-                    A padded box centred by `mx-auto` sits `(pl - pr)/2` from the
-                    bar's middle, so the row lands on the corridor's middle when
-                    `pr - pl` is 36. It used to be 56 (`pr-32 pl-18`), which put
-                    the row 28px left instead of 18 — the drift that made the
-                    icons look pushed off-centre beside the pill, and the reason
-                    it looked right the moment an avatar replaced it.
-
-                    What is actually set is `pl-18 pr-22`: the corridor's middle
-                    plus a deliberate 10px to the right, asked for after seeing
-                    the centred version on a phone. The maths and the eye
-                    disagree here for a reason — the logo is a PNG carrying about
-                    10px of its own transparent margin, so the mark stops short
-                    of the 80px its box claims, and geometric centring reads as
-                    left-heavy. Measured at 500px: 102px clear on the left, 82 on
-                    the right.
-
-                    `sm` does the same sum with the sm numbers — the logo moves
-                    to `left-4` (ends 88) and the pill grows to 108 (starts 120
-                    from the right) — putting the corridor's middle at
-                    `width/2 - 16`, which asks for `pr - pl` of 32. `sm:pl-0`
-                    leaves `sm:pr-10` after the same nudge, replacing a `pr-40`
-                    that was reserving room for a pill 2.5x its actual width.
-                    Measured at 700px: 87px and 70px. At `lg` the reserve goes
-                    entirely; the bar is wide enough that the row and the pill
-                    cannot reach each other.
-
-                    Both cases are sized down to 360px. Below that it closes on
-                    the two corners, which is the same floor the admin bar
-                    documents and for the same reason.
-
-                    Since the doorways became words, the signed-out phone row
-                    is `pl-18 pr-27`: the corridor's exact middle, without the
-                    10px nudge, because the three words fill the 164px corridor
-                    at 360px almost edge to edge and there is no slack left to
-                    spend on it.
-
-                    The words are sized here, not in `NavItem`, because only the
-                    row knows how wide its corridor is. On a phone that corridor
-                    is `width - 196` beside the pill and `width - 144` beside an
-                    avatar, and the three words plus their padding and rules
-                    need about 22px more than the letters themselves. Each step
-                    below is the largest size that still clears both corners at
-                    the narrowest width it applies to. From `sm` up the corridor
-                    is over 430px and the words grow with the bar: 16px to `md`
-                    (18px left the pill 2px clear at 640), 18px to `lg`, then 24. */}
-                <div
-                    className={`mx-auto flex items-center tracking-normal sm:text-base sm:tracking-widest md:text-lg lg:gap-4 lg:text-2xl ${
-                        user == null
-                            ? "gap-0 pr-27 pl-18 text-[11px] min-[390px]:text-[13px] min-[430px]:text-[15px] sm:gap-2 sm:pr-10 sm:pl-0 lg:pr-0"
-                            : "gap-0 pr-16 pl-20 text-sm min-[390px]:text-base sm:gap-2 sm:pr-0 sm:pl-0"
-                    }`}
-                >
+                <div className="flex items-center gap-1 min-[375px]:gap-2 sm:gap-3 md:absolute md:left-1/2 md:-translate-x-1/2 lg:gap-6">
                     {/* The castle, which is the home page: the way to every
                         course, so it stays lit on the catalogue and category
                         pages it leads into. */}
-                    <NavItem href="/" label="Cursos" alsoCurrentOn={["/products", "/categories"]} />
+                    <NavItem
+                        href="/"
+                        label="Cursos"
+                        // Cropped to the drawing, which leaves a margin in its own box.
+                        icon={<CastleIcon aria-hidden viewBox="1 1 22 22" />}
+                        alsoCurrentOn={["/products", "/categories"]}
+                    />
                     <NavDivider />
                     {/* Visitors see the same doorways a member does. The page
                         behind this one greets a signed-out visitor with its own
                         panel, so it needs no session to be worth opening. */}
-                    <NavItem href="/courses" label="Mis Cursos" />
-                    <NavDivider />
-                    {/* The salon, with the rest of the school: announcements,
-                        about us, the free lessons. */}
-                    <NavItem href="/mas" label="Más" />
+                    <NavItem href="/courses" label="Mis Cursos" icon={<BookMark />} />
+                    {/* "Más" stood here, leading to the salon at /mas. The page
+                        is hidden for now (see `redirects` in next.config.ts);
+                        what it led to is in `SalonMenu`, in the corner. */}
                     {/* Suscripción had its plaque here, linking to /subscription
                         for a member and /subscribe for a visitor. The doorway is
                         gone because subscriptions are switched off, not because
@@ -213,26 +143,14 @@ async function Navbar() {
                         Compras is no longer a doorway of its own either; it
                         lives under the avatar with the other account screens.
 
-                        Admin is not in the row: it is the disc stacked above
-                        the contact mark (`AdminShortcut`), so the row is the
-                        same three words for everyone. */}
+                        Admin is not in the row: it is in the stack of discs in
+                        the corner (`AdminShortcut`), so the row is the
+                        same for everyone. */}
                 </div>
 
-                {/* Pinned to the right corner, mirroring the logo on the left
-                    — you and the mark, with the doorways between them. Absolute
-                    like the logo rather than a member of the row, so the row
-                    still centres in the bar itself and not in whatever space
-                    these two leave over.
-                    Sign-out used to be a plaque in the row; it is now one item
-                    of four inside this menu, and `UserMenu` decides between the
-                    avatar and the sign-in doorway on its own. */}
-                {/* Set further in than the logo's own `left-2 sm:left-4`, and
-                    deliberately so: the logo is a PNG carrying its own
-                    transparent margin, so its mark already sits inside its box,
-                    while the avatar's gold ring is its true edge. Matching the
-                    numbers would leave the avatar looking closer to the screen
-                    edge than the logo does. */}
-                <div className="absolute top-1/2 right-4 -translate-y-1/2 sm:right-8">
+                {/* `UserMenu` decides between the avatar and the sign-in
+                    doorway on its own. */}
+                <div className="shrink-0">
                     <UserMenu />
                 </div>
             </div>
@@ -240,8 +158,22 @@ async function Navbar() {
     );
 }
 
-// The rule between two doorways: a gold hairline fading out at both ends, so the
-// words read as separate buttons without a box drawn around each.
+// The closed book "Mis Cursos" has always been marked with.
+function BookMark() {
+    return (
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="2 2 20 20">
+            <path
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M5 19V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v13H7a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h12M9 3v14m7 0v4"
+            />
+        </svg>
+    );
+}
+
+// The rule between the two doorways: a gold hairline fading out at both ends.
 function NavDivider() {
-    return <span aria-hidden className="mx-0.5 h-7 w-px shrink-0 bg-linear-to-b from-transparent via-gold/60 to-transparent sm:mx-0" />;
+    return <span aria-hidden className="h-9 w-px shrink-0 bg-linear-to-b from-transparent via-gold/60 to-transparent" />;
 }

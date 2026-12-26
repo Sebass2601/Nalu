@@ -20,8 +20,8 @@ const BASE_URL = "https://naluescuela.com";
 // Deliberately only the public pages. The admin console, the account screens
 // and the lesson pages behind a purchase are all excluded — the lessons in
 // particular are the product, and a sitemap is an invitation to index. What is
-// listed here is what a stranger is meant to arrive at: the salon, the castle,
-// the catalogue, and every category and course on sale.
+// listed here is what a stranger is meant to arrive at: the castle, the
+// catalogue, and every category and course on sale.
 // Rendered per request rather than prerendered — the `new Date()` calls below
 // are request-time values, which is what the build means when it marks
 // /sitemap.xml dynamic. That is the right trade here and costs nearly nothing:
@@ -47,12 +47,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             priority: 1,
         },
         {
-            url: `${BASE_URL}/mas`,
-            lastModified: new Date(),
-            changeFrequency: "weekly",
-            priority: 0.8,
-        },
-        {
             url: `${BASE_URL}/products`,
             lastModified: new Date(),
             changeFrequency: "weekly",
@@ -71,6 +65,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             lastModified: new Date(),
             changeFrequency: "weekly",
             priority: 0.8,
+        },
+        {
+            url: `${BASE_URL}/galeria`,
+            lastModified: new Date(),
+            changeFrequency: "weekly",
+            priority: 0.5,
         },
         {
             url: `${BASE_URL}/announcements`,

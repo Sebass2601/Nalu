@@ -18,7 +18,7 @@ export default function ProfilePage() {
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto w-full max-w-2xl px-4 pt-28 pb-16 sm:pt-32">
+            <div className="mx-auto w-full max-w-2xl px-4 pt-22 pb-16 sm:pt-26">
                 <h1 className="mb-8 text-4xl tracking-wide text-ink-bright">
                     Editar perfil
                 </h1>

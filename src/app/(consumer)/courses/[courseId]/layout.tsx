@@ -42,7 +42,7 @@ export default function CourseLayout({
                 into one, and `order` on the children puts the lesson — or the
                 course heading — above the contents list, which is the sequence
                 you actually read them in. */}
-            <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 pt-32 pb-16 lg:grid lg:max-w-7xl lg:grid-cols-[300px_1fr]">
+            <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 pt-26 pb-16 lg:grid lg:max-w-7xl lg:grid-cols-[300px_1fr]">
                 <Suspense fallback={<CourseNavSkeleton />}>
                     <CourseNavigation params={params} />
                 </Suspense>
@@ -105,7 +105,7 @@ async function CourseNavigation({
 
 function CourseNavSkeleton() {
     return (
-        <div className="order-2 animate-pulse rounded-2xl border border-gold/20 bg-[#0a1628]/40 p-4 lg:order-0 lg:sticky lg:top-32 lg:self-start">
+        <div className="order-2 animate-pulse rounded-2xl border border-gold/20 bg-[#0a1628]/40 p-4 lg:order-0 lg:sticky lg:top-26 lg:self-start">
             <div className="mb-4 h-6 w-40 rounded bg-gold/20" />
             <div className="flex flex-col gap-3">
                 {Array.from({ length: 4 }, (_, index) => (

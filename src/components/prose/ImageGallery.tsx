@@ -9,6 +9,9 @@ export type GalleryImage = {
     id: string;
     url: string;
     caption: string | null;
+    // The picture's own pixels, where they were recorded at upload.
+    width?: number | null;
+    height?: number | null;
 };
 
 // Every image is drawn at the same size, quality and breakpoints,
@@ -22,6 +25,18 @@ const IMAGE_SIZES = "(max-width: 768px) 100vw, 40vw";
 const IMAGE_WIDTH = 1200;
 const IMAGE_HEIGHT = 900;
 
+// Set when the gallery sits in text being cut into pages of a fixed height. The
+// same gallery is then drawn several times over — once per page, and once more
+// to measure — so which picture is showing is held by the book, not in here.
+export type PagedGallery = {
+    index: number;
+    setIndex: (update: (current: number) => number) => void;
+    // The tallest a picture may be drawn, as a CSS length.
+    maxHeight: string;
+    // Takes up the same room without fetching a picture.
+    measuring: boolean;
+};
+
 // The picture that sits inside a piece of writing — a text lesson or an
 // announcement — with its own caption underneath and arrows to move between
 // pictures when there is more than one.
@@ -34,8 +49,16 @@ const IMAGE_HEIGHT = 900;
 // It floats left on wide screens so the text wraps around it, and drops to a
 // full-width block on narrow ones — a floated image in a column that narrow
 // leaves text in unreadable slivers beside it.
-export function ImageGallery({ images }: { images: GalleryImage[] }) {
-    const [index, setIndex] = useState(0);
+export function ImageGallery({
+    images,
+    paged,
+}: {
+    images: GalleryImage[];
+    paged?: PagedGallery;
+}) {
+    const [ownIndex, setOwnIndex] = useState(0);
+    const index = paged?.index ?? ownIndex;
+    const setIndex = paged?.setIndex ?? setOwnIndex;
     // Which images have arrived and been decoded, held by URL rather than by
     // position. An image the reader has already been shown stays marked when
     // they come back round to it, so the spinner appears once per image at
@@ -67,9 +90,29 @@ export function ImageGallery({ images }: { images: GalleryImage[] }) {
     // Without this flag a click looks like it did nothing at all.
     const isLoading = !loaded.has(image.url);
 
+    const drawsImages = !paged?.measuring;
+
+    // Paged, the frame is given the picture's shape instead of taking it on
+    // load. 4:3 stands in for a picture whose size was never recorded.
+    const hasSize = image.width != null && image.height != null;
+    const ratio = hasSize ? image.width! / image.height! : 4 / 3;
+
     return (
-        <figure className="mb-4 w-full md:float-left md:mr-6 md:w-2/5">
-            <div className="relative">
+        // Paged, it floats at every width: a picture that does not fit moves to
+        // the next page and the text fills the space it left.
+        <figure
+            className={`mb-4 w-full break-inside-avoid md:float-left md:mr-6 md:w-2/5 ${
+                paged ? "float-left" : ""
+            }`}
+        >
+            <div
+                className="relative mx-auto"
+                style={
+                    paged && {
+                        width: `min(100%, ${paged.maxHeight} * ${ratio})`,
+                    }
+                }
+            >
                 {/* The frame takes its shape from the picture instead of the
                     other way round. There is no fixed ratio and no `fill` here:
                     the image is a normal block at the full width of the figure
@@ -89,18 +132,27 @@ export function ImageGallery({ images }: { images: GalleryImage[] }) {
                     a ratio — Next.js reserves space with them until the real
                     image arrives, after which the natural proportions win. 4:3
                     keeps that reservation close to the old layout. */}
-                <div className="relative overflow-hidden rounded-xl border border-gold/40 bg-[#0a1628]/70">
-                    <Image
-                        src={image.url}
-                        alt={image.caption ?? ""}
-                        width={IMAGE_WIDTH}
-                        height={IMAGE_HEIGHT}
-                        className={`block h-auto w-full transition-opacity duration-200 ${
-                            isLoading ? "opacity-40" : "opacity-100"
-                        }`}
-                        sizes={IMAGE_SIZES}
-                        onLoad={() => markLoaded(image.url)}
-                    />
+                <div
+                    className="relative overflow-hidden rounded-xl border border-gold/40 bg-[#0a1628]/70"
+                    style={paged && { aspectRatio: ratio }}
+                >
+                    {drawsImages && (
+                        <Image
+                            src={image.url}
+                            alt={image.caption ?? ""}
+                            width={IMAGE_WIDTH}
+                            height={IMAGE_HEIGHT}
+                            className={`block w-full transition-opacity duration-200 ${
+                                paged ? "h-full" : "h-auto"
+                            } ${
+                                // Cover cannot crop a frame of the same shape,
+                                // and leaves no hairline where they round apart.
+                                hasSize ? "object-cover" : "object-contain"
+                            } ${isLoading ? "opacity-40" : "opacity-100"}`}
+                            sizes={IMAGE_SIZES}
+                            onLoad={() => markLoaded(image.url)}
+                        />
+                    )}
 
                     {/* Fading the stale picture back and turning a ring over it
                         is the honest reading of the state: something is coming,
@@ -130,7 +182,7 @@ export function ImageGallery({ images }: { images: GalleryImage[] }) {
                     They report their own arrival too, so an image fetched ahead
                     is already marked by the time it is asked for and shows no
                     spinner at all. */}
-                {galleryNeighbourIndexes(index, total).map(neighbourIndex => {
+                {drawsImages && galleryNeighbourIndexes(index, total).map(neighbourIndex => {
                     const neighbour = images[neighbourIndex];
 
                     return (
@@ -179,7 +231,7 @@ export function ImageGallery({ images }: { images: GalleryImage[] }) {
                         <button
                             key={dot.id}
                             type="button"
-                            onClick={() => setIndex(dotIndex)}
+                            onClick={() => setIndex(() => dotIndex)}
                             aria-label={`Imagen ${dotIndex + 1} de ${total}`}
                             aria-current={dotIndex === index}
                             className={`size-1.5 cursor-pointer rounded-full transition-colors ${

@@ -74,7 +74,7 @@ export function CourseNav({
         // a phone, matching the order you read them in, and is reset at lg where
         // the grid places it in the left column instead.
         <div
-            className={`order-2 rounded-2xl border border-gold/40 bg-[#0a1628]/70 p-4 backdrop-blur-md lg:order-0 lg:sticky lg:top-32 lg:self-start ${
+            className={`order-2 rounded-2xl border border-gold/40 bg-[#0a1628]/70 p-4 backdrop-blur-md lg:order-0 lg:sticky lg:top-26 lg:self-start ${
                 isLessonOpen ? "hidden lg:block" : ""
             }`}
         >

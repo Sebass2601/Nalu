@@ -80,7 +80,7 @@ export default function ProductPage({
         >
             <CarvedBackdrop />
 
-            <div className="pt-32 px-4 max-w-6xl mx-auto pb-16">
+            <div className="pt-26 px-4 max-w-6xl mx-auto pb-16">
                 {/* Outside the boundary below, and above everything the
                     product itself draws. Where it goes does not depend on
                     which product this is, so it paints with the frame rather

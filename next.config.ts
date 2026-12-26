@@ -10,7 +10,13 @@ const nextConfig: NextConfig = {
   // The castle moved from /fetch-courses to the home page. Permanent, so saved
   // links and search results follow it.
   async redirects() {
-    return [{ source: "/fetch-courses", destination: "/", permanent: true }];
+    return [
+      { source: "/fetch-courses", destination: "/", permanent: true },
+      // The salon is hidden for now. Temporary, so no browser remembers it: to
+      // bring the page back, remove this line, give it back its word in the
+      // navbar and its doorway on the castle, and list it in the sitemap.
+      { source: "/mas", destination: "/", permanent: false },
+    ];
   },
   images: {
     remotePatterns: [

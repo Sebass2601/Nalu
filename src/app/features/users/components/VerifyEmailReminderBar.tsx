@@ -46,11 +46,11 @@ export function VerifyEmailReminderBar({ email }: { email: string }) {
     if (dismissed) return null;
 
     return (
-        // Just under the fixed navbar (h-24), above the page but below the
+        // Just under the fixed navbar (h-18), above the page but below the
         // navbar's own z-50, so the user menu still opens over it.
         <div
             role="status"
-            className="fixed inset-x-0 top-24 z-40 flex justify-center px-3 pt-2 pointer-events-none"
+            className="fixed inset-x-0 top-18 z-40 flex justify-center px-3 pt-2 pointer-events-none"
         >
             <div className="pointer-events-auto flex max-w-xl items-start gap-3 rounded-lg border border-gold/40 bg-[#0a1628]/95 px-4 py-2 font-sans text-sm text-ink-body shadow-lg shadow-black/40 backdrop-blur-md">
                 <div className="flex flex-col gap-1">

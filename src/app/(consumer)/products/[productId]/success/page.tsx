@@ -21,7 +21,7 @@ export default function PurchaseSuccessPage({
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto max-w-3xl px-4 pt-32 pb-16">
+            <div className="mx-auto max-w-3xl px-4 pt-26 pb-16">
                 <Suspense fallback={<SuccessSkeleton />}>
                     <SuccessDetails params={params} />
                 </Suspense>

@@ -34,12 +34,9 @@ export function UserMenuButton({
             <DropdownMenu.Trigger
                 aria-label="Menú de perfil"
                 className={cn(
-                    // 64px tall to match the plaques, which is also what gives
-                    // the circle a thumb-sized target rather than a 44px one.
-                    // No horizontal padding: this no longer sits in the row and
-                    // so owes it no rhythm — the layout places it in the corner
-                    // and the offset belongs there, next to the logo's.
-                    "group inline-flex h-16 items-center select-none",
+                    // No horizontal padding: the layout places it in the
+                    // corner, and the offset belongs there.
+                    "group inline-flex h-12 items-center select-none",
                     "transition-transform duration-200 ease-out",
                     // `hover:active:` so a phone tap changes nothing — a bare
                     // `active:` translate made iOS Safari drop clip-path'd
@@ -51,10 +48,10 @@ export function UserMenuButton({
             >
                 <span
                     className={cn(
-                        "relative block size-11 overflow-hidden rounded-full",
+                        "relative block size-10.5 overflow-hidden rounded-full sm:size-12",
                         // `ring` rather than `border`: a border would be inside
                         // the circle and the picture would have to shrink to
-                        // clear it. The ring is drawn outside the 44px, so the
+                        // clear it. The ring is drawn outside the circle, so the
                         // face stays the full width.
                         "bg-[#0a1628] ring-2 ring-gold ring-offset-0",
                         "transition-shadow duration-200",
@@ -67,7 +64,7 @@ export function UserMenuButton({
                             src={image}
                             alt=""
                             fill
-                            sizes="44px"
+                            sizes="48px"
                             className="object-cover"
                         />
                     ) : (
@@ -76,7 +73,7 @@ export function UserMenuButton({
                         // common case rather than the fallback.
                         <UserIcon
                             aria-hidden
-                            className="absolute inset-0 m-auto size-6 text-gold"
+                            className="absolute inset-0 m-auto size-7.5 text-gold sm:size-8"
                         />
                     )}
                 </span>

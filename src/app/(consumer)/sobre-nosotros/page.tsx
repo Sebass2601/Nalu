@@ -139,11 +139,11 @@ export default function AboutPage() {
         >
             <CarvedBackdrop />
 
-            {/* The same `pt-32` every consumer page opens with, which is what
-                clears the fixed 96px bar. Back to the salon, not the castle:
-                the closed books this page hangs off are on the salon table. */}
-            <div className="mx-auto w-full max-w-5xl px-4 pt-32">
-                <BackLink href="/mas">Volver al salón</BackLink>
+            {/* The same `pt-26` every consumer page opens with, which is what
+                clears the fixed 72px bar. Back to the castle while the salon,
+                where this page hangs off the closed books, is hidden. */}
+            <div className="mx-auto w-full max-w-5xl px-4 pt-26">
+                <BackLink href="/">Volver al castillo</BackLink>
             </div>
 
             <Opening />

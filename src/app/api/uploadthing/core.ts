@@ -5,6 +5,8 @@ import { canUpdateLessons } from "@/app/features/lessons/permissions/lessons";
 import { canUpdateProducts } from "@/app/features/products/permissions/products";
 import { canUpdateCourses } from "@/app/features/courses/permissions/courses";
 import { canUpdateAnnouncements } from "@/app/features/announcements/permissions/announcements";
+import { canManageGaleria } from "@/app/features/galeria/permissions/galeria";
+import { canManageGrimorio } from "@/app/features/grimorio/permissions/grimorio";
 import { MAX_IMAGES_PER_UPLOAD } from "@/lib/imageUploads.constants";
 
 const f = createUploadthing();
@@ -54,6 +56,44 @@ export const fileRouter = {
             const user = await getCurrentUser();
 
             if (!canUpdateAnnouncements({ role: user.role })) {
+                throw new UploadThingError("No autorizado");
+            }
+
+            return { userId: user.userId };
+        })
+        .onUploadComplete(async ({ file }) => {
+            return { url: file.ufsUrl };
+        }),
+
+    // The images inside a Grimorio entry.
+    grimorioImage: f({
+        image: {
+            maxFileSize: "4MB",
+            maxFileCount: MAX_IMAGES_PER_UPLOAD,
+        },
+    })
+        .middleware(async () => {
+            const user = await getCurrentUser();
+
+            if (!canManageGrimorio({ role: user.role })) {
+                throw new UploadThingError("No autorizado");
+            }
+
+            return { userId: user.userId };
+        })
+        .onUploadComplete(async ({ file }) => {
+            return { url: file.ufsUrl };
+        }),
+
+    // The picture of one painting in the Galería. Twice the usual size: these are
+    // PNGs of artwork, which weigh far more than a photograph of the same size.
+    galeriaImage: f({
+        image: { maxFileSize: "8MB", maxFileCount: 1 }
+    })
+        .middleware(async () => {
+            const user = await getCurrentUser();
+
+            if (!canManageGaleria({ role: user.role })) {
                 throw new UploadThingError("No autorizado");
             }
 

@@ -23,7 +23,7 @@ export default function PurchaseFailurePage() {
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto flex max-w-2xl flex-col items-center gap-8 px-4 pt-32 pb-16 text-center">
+            <div className="mx-auto flex max-w-2xl flex-col items-center gap-8 px-4 pt-26 pb-16 text-center">
                 <div className="flex flex-col gap-3">
                     <p className="text-sm tracking-[0.3em] text-ink-body uppercase">
                         Algo salió mal

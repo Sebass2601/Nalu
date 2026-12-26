@@ -15,8 +15,8 @@ const cinzel = Cinzel({ subsets: ["latin"] });
 
 // The castle: the page everyone arrives on, and where a visitor picks what to
 // look at, one plaque per category. It lived at /fetch-courses while the salon
-// held `/`; the two swapped, so the salon is now /mas (the navbar's "Más") and
-// the old address redirects here. The central entrance below leads to the salon.
+// held `/`; the two swapped, so the salon is now /mas and the old address
+// redirects here. The salon is hidden for now (see `redirects` in next.config.ts).
 //
 // Two versions of it. Computers, tablets and phones held sideways get the
 // painting to pan across; a phone held upright gets the castle as videos that
@@ -24,11 +24,11 @@ const cinzel = Cinzel({ subsets: ["latin"] });
 //
 // Doorways that are not categories at all: their wording and destination are
 // fixed here, and the category assignment skips straight past them.
-const FIXED_ENTRANCES: Record<string, { label: string; href: string }> = {
-  // The great central entrance leads to the salon at /mas rather than to a
-  // category.
-  "4": { label: "Gran Salón del Conocimiento", href: "/mas" },
-};
+//
+// Empty while the salon is hidden: the great central entrance ("4") is its door,
+//   "4": { label: "Gran Salón del Conocimiento", href: "/mas" },
+// and stays plain artwork until it comes back.
+const FIXED_ENTRANCES: Record<string, { label: string; href: string }> = {};
 
 // The site's own title, as the home page; the description says what is here.
 export const metadata = pageMetadata({

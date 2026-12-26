@@ -35,7 +35,7 @@ export default function SubscriptionManagementPage() {
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto w-full max-w-2xl px-4 pt-28 pb-16 sm:pt-32">
+            <div className="mx-auto w-full max-w-2xl px-4 pt-22 pb-16 sm:pt-26">
                 <Suspense fallback={<Skeleton />}>
                     <SubscriptionDetails />
                 </Suspense>

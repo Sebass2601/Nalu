@@ -20,7 +20,7 @@ export default function PurchasesPage() {
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto w-full max-w-4xl px-4 pt-32 pb-16">
+            <div className="mx-auto w-full max-w-4xl px-4 pt-26 pb-16">
                 <h1 className="mb-8 text-center text-4xl tracking-widest text-ink">
                     Mis compras
                 </h1>

@@ -34,7 +34,7 @@ export default function SubscriptionPage() {
             {/* Wider than a reading column on purpose: a row that stops at a
                 panel's edge cannot show a card being cut off, and the cut is
                 what says the row continues. */}
-            <div className="mx-auto w-full max-w-6xl px-4 pt-28 pb-16 sm:pt-32">
+            <div className="mx-auto w-full max-w-6xl px-4 pt-22 pb-16 sm:pt-26">
                 {/* The gate is its own boundary, separate from the band below,
                     so the band can stay public and prerendered while the check
                     — which reads the session and the subscription — waits on

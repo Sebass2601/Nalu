@@ -14,35 +14,18 @@ export async function UserMenu() {
     const { user } = await getCurrentUser()
 
     if (user == null) {
-        // No icon and no plaque here: a doorway out of the app is the one item
-        // in the bar that has to name itself at every width, so it is a single
-        // word inside a gold outline rather than a glyph with a label that a
-        // phone would drop. The h-16 wrapper keeps it on the same baseline as
-        // the tiles beside it, so removing the tile does not move the slot.
-        //
-        // Two sizes: one that holds from a phone all the way through the tablet
-        // range, and the full-sized one at `lg`. It used to step up at `sm`,
-        // which was backwards — `sm` is where the row STOPS reserving right
-        // padding, so that was the width the pill could least afford. The row
-        // now reserves a slot for it at every width below `lg` (see the
-        // consumer layout), and this stays small enough to sit in that slot.
-        //
-        // `tracking-wide` rather than the `tracking-widest` the rest of the bar
-        // wears. Fourteen letters at 0.1em spend about 15px on the gaps alone,
-        // which is most of the overlap this pill was causing, and Cinzel is a
-        // wide face before any tracking is added. Below `lg` the letterspacing
-        // was also working against the label: at this size it pulls a single
-        // word apart faster than it dignifies it. The full tracking comes back
-        // at `lg`, where the pill is at a size that carries it.
+        // No icon and no plaque: this one has to name itself at every width, so
+        // it is its own words inside a gold outline. On a phone they stack
+        // (`w-min` breaks between them), which is what lets them be this large
+        // beside the logo and the two doorways. There it stands exactly as tall
+        // as a doorway's plaque (`h-15`, sat 3px up like it).
         return (
-            <span className="inline-flex h-16 items-center px-1 lg:px-4">
-                <Link
-                    href="/login"
-                    className="inline-flex items-center rounded-full border border-gold/70 px-2 py-1 text-[10px] font-semibold tracking-wide whitespace-nowrap text-gold transition-colors duration-200 hover:border-gold hover:bg-gold/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 sm:px-2.5 sm:text-[11px] lg:px-5 lg:py-2 lg:text-sm lg:tracking-widest"
-                >
-                    Iniciar sesión
-                </Link>
-            </span>
+            <Link
+                href="/login"
+                className="relative -top-0.75 inline-flex h-15 items-center justify-center rounded-xl border-2 border-gold px-1.5 text-center text-xs leading-tight font-bold text-gold transition-colors duration-200 hover:bg-gold/10 hover:text-white focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none max-sm:w-min min-[375px]:text-sm min-[412px]:px-2 min-[412px]:text-[15px] sm:h-12 sm:rounded-full sm:px-4 sm:tracking-wide sm:whitespace-nowrap lg:h-13.5 lg:px-7 lg:text-lg"
+            >
+                Iniciar sesión
+            </Link>
         )
     }
 

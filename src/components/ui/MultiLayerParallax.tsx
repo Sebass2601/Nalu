@@ -68,7 +68,7 @@ export default function MultiLayerParallax({
 }: {
     background: string;
     foreground: string;
-    entrances?: Entrance[];
+    entrances?: readonly Entrance[];
     buttonScale?: number;
     // Lettering painted into the scene: given a place in the artwork and drawn
     // there on exactly the terms the plaques are, scaling and travelling with

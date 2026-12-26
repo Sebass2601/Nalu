@@ -5,8 +5,9 @@ import Image from "next/image";
 import { Cinzel } from "next/font/google";
 import { requireAdmin } from "@/app/features/users/actions/currentUser";
 import { NavBarFrame } from "@/components/ui/NavBarFrame";
-import { NavItem } from "@/components/ui/NavItem";
 import { UserMenu } from "@/components/ui/UserMenu";
+import { CornerStack } from "@/components/ui/CornerStack";
+import { AdminShortcut } from "@/app/features/users/components/AdminShortcut";
 
 
 
@@ -23,14 +24,8 @@ export const viewport: Viewport = {
 export default function AdminLayout({
     children
 }: Readonly<{ children: ReactNode }>) {
-    // The bar itself renders instantly in the prerendered shell; the doorways
-    // inside it stream in a moment later.
-    //
-    // They have to. The plaque marks which section you are in, which means
-    // reading the current path, and under Cache Components `usePathname` is
-    // request-time data on any route carrying a dynamic param — /admin has
-    // several. Without this boundary it blocks the whole route from
-    // prerendering, which is a far worse trade than a bar that fills in.
+    // The bar itself renders instantly in the prerendered shell; the avatar
+    // inside it waits on the session and streams in a moment later.
     //
     // The dynamic auth gate is isolated behind its own <Suspense> so reading
     // the session (which touches cookies) doesn't block the route either.
@@ -61,11 +56,20 @@ export default function AdminLayout({
 
             The rule this encodes: a surface that overrides the background must
             also declare the foreground and the colour scheme that go with it. */}
-        <main className="pt-24 min-h-dvh bg-white text-neutral-900 [color-scheme:light]">
+        {/* The bottom padding lets the last row of a form or table scroll clear
+            of the two discs in the corner. */}
+        <main className="pt-18 min-h-dvh bg-white text-neutral-900 [color-scheme:light] has-[form,table]:pb-44">
             <Suspense fallback={null}>
                 <AdminGate>{children}</AdminGate>
             </Suspense>
         </main>
+        {/* The same two discs admins have on the consumer side: the panel's
+            door, and above it the menu of admin sections. */}
+        <CornerStack>
+            <Suspense fallback={null}>
+                <AdminShortcut />
+            </Suspense>
+        </CornerStack>
         </>
     );
 }
@@ -79,9 +83,8 @@ async function AdminGate({ children }: { children: ReactNode }) {
     return <>{children}</>;
 }
 
-// The same bar and the same plaques as the consumer side. An admin moving
-// between the two should feel they walked through a door, not into a different
-// building — so the only thing that differs here is what the doorways lead to.
+// The same bar as the consumer side, without its doorways: the admin sections
+// are reached from `AdminPagesMenu`, in the corner of every page.
 function Navbar() {
     return (
         <NavBarFrame>
@@ -93,84 +96,15 @@ function Navbar() {
                     <Image
                         src="/nalu_logo.png"
                         alt="Nalu logo"
-                        width={64}
-                        height={64}
-                        className="h-18 w-18 lg:h-22 lg:w-22"
+                        width={66}
+                        height={66}
+                        className="h-13.5 w-13.5 lg:h-16.5 lg:w-16.5"
                         // See the consumer bar: `priority` is deprecated in
                         // Next 16, and eager loading is what this mark actually
                         // wanted.
                         loading="eager"
                     />
                 </Link>
-
-                {/* Padded clear of both corners and centred by that padding,
-                    exactly as the consumer bar is. The gap closes to nothing on
-                    a phone, which it does not have to do over there: six
-                    plaques plus the logo and the avatar do not fit a small
-                    phone, and the 16px of gaps is the cheapest thing to give
-                    up. The plaques keep their own 6px of padding, so the icons
-                    still sit 12px apart rather than touching.
-                    Even so this bar runs out of room well before 380px — more
-                    so since Accesos joined it — and the last plaque meets the
-                    avatar. Left that way on purpose:
-                    admin work happens on a desktop, and the alternative was
-                    shrinking the logo on phones for a screen nobody manages
-                    courses from. The consumer bar, which does get used on a
-                    phone, has room to spare. */}
-                <div className="mx-auto flex items-center gap-0 pr-16 pl-20 sm:gap-2 sm:pr-0 sm:pl-0 lg:gap-4">
-                    <NavItem
-                        href="/admin/products"
-                        label="Productos"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeWidth="2" d="M6 4v10m0 0a2 2 0 1 0 0 4m0-4a2 2 0 1 1 0 4m0 0v2m6-16v2m0 0a2 2 0 1 0 0 4m0-4a2 2 0 1 1 0 4m0 0v10m6-16v10m0 0a2 2 0 1 0 0 4m0-4a2 2 0 1 1 0 4m0 0v2"/></svg>
-                        }
-                    />
-                    <NavItem
-                        href="/admin/courses"
-                        label="Cursos"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 19V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v13H7a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h12M9 3v14m7 0v4"/></svg>
-                        }
-                    />
-                    {/* A megaphone, matching the icon the announcement tabs
-                        carry on the consumer side, so the same feature is
-                        recognisable in both bars. */}
-                    <NavItem
-                        href="/admin/announcements"
-                        label="Anuncios"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m18.5 8.5-13 4m13-4v7.5m0-7.5a1.5 1.5 0 0 1 0-3v3Zm-13 4H5a2 2 0 0 0-2 2v.5a2 2 0 0 0 2 2h.5m0-4.5v4.5m0 0v4a1.5 1.5 0 0 0 3 0v-3.5m-3-.5h3m9.5 1.5-9.5-3"/></svg>
-                        }
-                    />
-                    <NavItem
-                        href="/admin/categories"
-                        label="Categorías"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/></svg>
-                        }
-                    />
-                    <NavItem
-                        href="/admin/access"
-                        label="Accesos"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 11V7a4 4 0 1 1 8 0v4M6 11h12a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z"/></svg>
-                        }
-                    />
-                    <NavItem
-                        href="/admin/purchases"
-                        label="Ventas"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 2l1.5 2h9L18 2M5 4h14l-1 16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 4Zm4 6h6m-6 4h6"/></svg>
-                        }
-                    />
-                    <NavItem
-                        href="/admin/country-groups"
-                        label="PPA"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12h18M12 3c2.5 2.5 3.5 6 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-6-3.5-9s1-6.5 3.5-9Z M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg>
-                        }
-                    />
-                </div>
 
                 {/* Same right corner as the consumer bar, mirroring the logo.
                     The admin bar had no way out of it at all — signing out

@@ -67,17 +67,10 @@ export function ContactWidget() {
                 a fingertip needs, and short of the size where a fixed object
                 starts competing with the page it floats over.
 
-                Held off the bottom edge by the home indicator's height on the
-                phones that have one and by nothing on the ones that don't —
-                `env()` resolves to 0px when there is no inset to clear. Without
-                it the mark sits under the swipe bar on an iPhone.
-
-                `z-40` puts it over the page and under the navbar's `z-50`. They
-                never meet — one is pinned to the top and the other to the
-                bottom — but the panel this opens is `z-50` and must cover it. */}
+                Where it sits is `CornerStack`'s business, not its own. */}
             <DialogTrigger
                 aria-label="Contactar a Nalu Escuela Holística"
-                className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-full border border-gold/50 bg-[#0a1628]/95 shadow-lg shadow-black/40 backdrop-blur-md transition-all duration-200 hover:border-gold hover:bg-[#0a1628] focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none active:translate-y-px sm:right-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))] sm:size-16"
+                className="flex size-14 items-center justify-center rounded-full border border-gold/50 bg-[#0a1628]/95 shadow-lg shadow-black/40 backdrop-blur-md transition-all duration-200 hover:border-gold hover:bg-[#0a1628] focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none active:translate-y-px sm:size-16"
             >
                 <WhatsAppGlyph className="size-7 text-[#25D366] sm:size-8" />
             </DialogTrigger>

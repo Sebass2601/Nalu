@@ -31,7 +31,7 @@ export default function PurchaseReceiptPage({
         >
             <CarvedBackdrop />
 
-            <div className="mx-auto w-full max-w-2xl px-4 pt-32 pb-16">
+            <div className="mx-auto w-full max-w-2xl px-4 pt-26 pb-16">
                 {/* The params promise is handed down rather than awaited here.
                     Awaiting it in the shell would make the whole route wait on
                     request-time data before rendering anything at all. */}
