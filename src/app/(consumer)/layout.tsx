@@ -10,6 +10,7 @@ import { ContactWidget } from "@/components/ui/ContactWidget";
 import { LegalFooter } from "@/components/ui/LegalFooter";
 import { SamhainAnnouncement } from "@/app/features/products/components/SamhainAnnouncement";
 import { VerifyEmailReminder } from "@/app/features/users/components/VerifyEmailReminder";
+import { AdminShortcut } from "@/app/features/users/components/AdminShortcut";
 
 
 
@@ -45,6 +46,11 @@ export default function ConsumerLayout({
             own workspace, and a permanent floating mark over the course editor
             is in the way rather than useful. */}
         <ContactWidget />
+        {/* The admin panel's door, stacked above the contact mark, for admins
+            only. Its own boundary because it waits on the session. */}
+        <Suspense fallback={null}>
+            <AdminShortcut />
+        </Suspense>
         {/* The Samhain sale, announced once per visit on whichever page the
             visitor arrives at — which is why it lives here and not on the home
             page: people land on a course someone sent them a link to. It
@@ -167,12 +173,22 @@ async function Navbar() {
                     is `pl-18 pr-27`: the corridor's exact middle, without the
                     10px nudge, because the three words fill the 164px corridor
                     at 360px almost edge to edge and there is no slack left to
-                    spend on it. */}
+                    spend on it.
+
+                    The words are sized here, not in `NavItem`, because only the
+                    row knows how wide its corridor is. On a phone that corridor
+                    is `width - 196` beside the pill and `width - 144` beside an
+                    avatar, and the three words plus their padding and rules
+                    need about 22px more than the letters themselves. Each step
+                    below is the largest size that still clears both corners at
+                    the narrowest width it applies to. From `sm` up the corridor
+                    is over 430px and the words grow with the bar: 16px to `md`
+                    (18px left the pill 2px clear at 640), 18px to `lg`, then 24. */}
                 <div
-                    className={`mx-auto flex items-center lg:gap-4 ${
+                    className={`mx-auto flex items-center tracking-normal sm:text-base sm:tracking-widest md:text-lg lg:gap-4 lg:text-2xl ${
                         user == null
-                            ? "gap-0 pr-27 pl-18 sm:gap-2 sm:pr-10 sm:pl-0 lg:pr-0"
-                            : "gap-0.5 pr-16 pl-20 sm:gap-2 sm:pr-0 sm:pl-0"
+                            ? "gap-0 pr-27 pl-18 text-[11px] min-[390px]:text-[13px] min-[430px]:text-[15px] sm:gap-2 sm:pr-10 sm:pl-0 lg:pr-0"
+                            : "gap-0 pr-16 pl-20 text-sm min-[390px]:text-base sm:gap-2 sm:pr-0 sm:pl-0"
                     }`}
                 >
                     {/* The castle, which is the home page: the way to every
@@ -195,13 +211,11 @@ async function Navbar() {
                         /subscription-management still work if you type them.
 
                         Compras is no longer a doorway of its own either; it
-                        lives under the avatar with the other account screens. */}
-                    {user?.role === "admin" && (
-                        <>
-                            <NavDivider />
-                            <NavItem href="/admin" label="Admin" />
-                        </>
-                    )}
+                        lives under the avatar with the other account screens.
+
+                        Admin is not in the row: it is the disc stacked above
+                        the contact mark (`AdminShortcut`), so the row is the
+                        same three words for everyone. */}
                 </div>
 
                 {/* Pinned to the right corner, mirroring the logo on the left

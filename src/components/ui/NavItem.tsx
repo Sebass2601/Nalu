@@ -113,15 +113,15 @@ export function NavItem({
                 {/* Beside an icon, the label is the first thing to go on a
                     phone: six of these have to share the width, and the icon
                     already carries the meaning at that size. On its own it is
-                    the whole item, so it stays, a step smaller on a phone. */}
+                    the whole item, so it stays at every width. Its size and
+                    tracking are inherited from the row, which knows how much
+                    room the bar leaves it. */}
                 {icon ? (
                     <span className="mt-1 hidden text-xs tracking-widest sm:block">
                         {label}
                     </span>
                 ) : (
-                    <span className="text-[11px] tracking-normal whitespace-nowrap uppercase sm:text-sm sm:tracking-widest">
-                        {label}
-                    </span>
+                    <span className="whitespace-nowrap uppercase">{label}</span>
                 )}
             </span>
 

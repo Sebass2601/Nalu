@@ -42,7 +42,9 @@ import { env } from "@/data/env/server";
 // (`connection()`, to know whether a sale has ended), so each of the three
 // routes reports that as well as the navbar's session read. Same routes, same
 // cause, equally harmless: they still answer 404 with the flag off, and the
-// count drops back to three once no product has a promotion. To see which
+// count drops back to three once no product has a promotion. Every other
+// request-time read the consumer layout gains adds one per route the same way:
+// the admin disc (`AdminShortcut`) measured at +3. To see which
 // route and which call is behind each notice, `next build --debug-prerender`
 // prints them in full.
 // ---------------------------------------------------------------------------
