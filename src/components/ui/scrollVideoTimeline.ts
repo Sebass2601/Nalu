@@ -1,73 +1,84 @@
 // Pure rules for `ScrollVideo`, kept apart so they can be tested without a browser.
 
+/** Where the videos are: one standing still or one playing. */
+export type Phase = { kind: "still"; index: number } | { kind: "playing"; index: number };
+
+/** Forward (a swipe to the left, or the right arrow) or back. */
+export type Direction = "next" | "previous";
+
+/** What a swipe, an arrow or the end of a video leads to. */
+export type Step = { kind: "slide"; to: number } | { kind: "phase"; phase: Phase } | { kind: "none" };
+
 /**
- * Where the videos are: one standing still or playing, or a dark-blue transition
- * from one to the next that ends with the next playing or standing still.
+ * The video beside `index` in `direction`. Forward from the last leads back to the
+ * first (the castle); there is nothing before the castle.
  */
-export type Phase =
-    | { kind: "still"; index: number }
-    | { kind: "playing"; index: number }
-    | { kind: "transition"; from: number; to: number; then: "play" | "still" };
+export function neighbor(index: number, direction: Direction, count: number): number | null {
+    if (count <= 0) return null;
+    if (direction === "next") return (index + 1) % count;
+    return index > 0 ? index - 1 : null;
+}
 
-const next = (index: number, count: number) => (index + 1) % count;
-
-// Leaving a video for the next: the first video (the castle) is only ever arrived
-// at standing still, so the loop rests there until the next tap.
-function moveOn(from: number, count: number): Phase {
-    const to = next(from, count);
-    return { kind: "transition", from, to, then: to === 0 ? "still" : "play" };
+/** How a video is found on arriving at it: a room plays from its start, the castle stands still. */
+export function arrival(index: number): Phase {
+    return index === 0 ? { kind: "still", index } : { kind: "playing", index };
 }
 
 /**
- * What a tap on the screen leads to. The castle standing still starts playing; any
- * other video, playing or finished, gives way to the next. Taps during a transition
- * are ignored, so two in a row cannot skip a room.
+ * What going `direction` from `phase` leads to. Forward from the castle standing
+ * still plays its approach in place, rather than sliding past it; everything else
+ * slides to its neighbour, if it has one.
  */
-export function afterTap(phase: Phase, count: number): Phase {
-    if (phase.kind === "transition" || count <= 0) return phase;
-    if (phase.kind === "still" && phase.index === 0) return { kind: "playing", index: 0 };
-    return moveOn(phase.index, count);
+export function stepFor(phase: Phase, direction: Direction, count: number): Step {
+    if (direction === "next" && phase.kind === "still" && phase.index === 0 && count > 0) {
+        return { kind: "phase", phase: { kind: "playing", index: 0 } };
+    }
+    const to = neighbor(phase.index, direction, count);
+    return to == null || to === phase.index ? { kind: "none" } : { kind: "slide", to };
 }
 
 /**
- * What the end of a playing video leads to: the castle carries straight on into the
- * first room; every other video stays on its last frame until the next tap.
+ * What the end of a playing video leads to: the castle's approach carries straight
+ * on into the first room; a room stays on its last frame.
  */
-export function afterVideoEnds(phase: Phase, count: number): Phase {
-    if (phase.kind !== "playing") return phase;
-    if (phase.index === 0 && count > 1) return moveOn(0, count);
-    return { kind: "still", index: phase.index };
+export function afterVideoEnds(phase: Phase, count: number): Step {
+    if (phase.kind !== "playing") return { kind: "none" };
+    if (phase.index === 0 && count > 1) return { kind: "slide", to: 1 };
+    return { kind: "phase", phase: { kind: "still", index: phase.index } };
 }
 
-/** Where a finished transition leaves the incoming video. */
-export function afterTransition(phase: Extract<Phase, { kind: "transition" }>): Phase {
-    return phase.then === "play" ? { kind: "playing", index: phase.to } : { kind: "still", index: phase.to };
+// Share of the screen a drag must cover to take on release.
+const SWIPE_DISTANCE = 0.25;
+// Speed (px/ms) at release that takes even a short drag: a flick.
+const FLICK_SPEED = 0.4;
+// A drag shorter than this (px) is never a flick, however fast.
+const FLICK_MIN = 12;
+
+/**
+ * Whether a drag of `dx` px, released at `velocity` px/ms, moves on to the next
+ * video rather than springing back. A long drag takes unless flicked back the
+ * other way; a short one takes if flicked.
+ */
+export function swipeCompletes(dx: number, velocity: number, width: number) {
+    const flickedBack = Math.abs(velocity) >= FLICK_SPEED && Math.sign(velocity) !== Math.sign(dx);
+    if (Math.abs(dx) >= width * SWIPE_DISTANCE) return !flickedBack;
+    return Math.abs(dx) >= FLICK_MIN && Math.abs(velocity) >= FLICK_SPEED && !flickedBack;
+}
+
+// Furthest a drag with nowhere to go can pull the video, as a share of the screen.
+const RUBBER_LIMIT = 0.25;
+
+/** How far a video gives way to a drag of `dx` px with nothing beyond it: less and less. */
+export function rubberBand(dx: number, width: number) {
+    if (dx === 0 || width <= 0) return 0;
+    const limit = width * RUBBER_LIMIT;
+    return Math.sign(dx) * limit * (1 - 1 / (Math.abs(dx) / limit / 2 + 1));
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 // Eases in and out, so a fade has no visible start or stop.
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
-
-// Share of a transition spent fading out, and where fading in starts; the gap between
-// is solid blue.
-const FADE_OUT_END = 0.4;
-const FADE_IN_START = 0.6;
-
-/** A point in the solid blue middle of a transition, where it can wait unseen. */
-export const HOLD_POINT = (FADE_OUT_END + FADE_IN_START) / 2;
-
-/**
- * How far through a transition (`t`, 0 to 1) the outgoing video has faded (`out`,
- * 1 to 0) and the incoming one has appeared (`into`, 0 to 1), and how deep the
- * screen is in the dark blue between them (`dip`, 1 at solid blue).
- */
-export function dissolve(t: number) {
-    const x = clamp01(t);
-    const out = 1 - smoothstep(clamp01(x / FADE_OUT_END));
-    const into = smoothstep(clamp01((x - FADE_IN_START) / (1 - FADE_IN_START)));
-    return { out, into, dip: 1 - Math.max(out, into) };
-}
 
 /** Eases from 0 to 1 as `playhead` passes from `at` to `at + span`. */
 export function revealAmount(playhead: number, at: number, span: number) {

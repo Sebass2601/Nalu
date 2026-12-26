@@ -6,7 +6,7 @@ import { db } from "@/drizzle/db";
 import { CategoryTable } from "@/drizzle/schema";
 import { getCategoryGlobalTag } from "../db/cache/categories";
 
-// The castle on a phone: instead of the panning painting, taps walk through the
+// The castle on a phone: instead of the panning painting, swipes walk through the
 // approach and then one room per category, on a loop. Each room shows its
 // category's description and a "Ver Cursos" button.
 

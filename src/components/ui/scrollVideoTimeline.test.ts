@@ -1,100 +1,114 @@
 import { describe, expect, test } from "vitest";
 import {
-    afterTransition,
     afterVideoEnds,
-    afterTap,
+    arrival,
     coverPoint,
-    dissolve,
-    HOLD_POINT,
+    neighbor,
     revealAmount,
+    rubberBand,
+    stepFor,
+    swipeCompletes,
     type Phase,
 } from "./scrollVideoTimeline";
 
-// The rules behind `ScrollVideo`: what a tap or the end of a video leads to, and
-// how one video gives way to the next. A mistake here shows up as a skipped room or
-// a flash rather than as an error, so it is pinned here.
+// The rules behind `ScrollVideo`: where a swipe or an arrow leads, what the end of
+// a video leads to, and when a swipe counts. A mistake here shows up as a skipped
+// room or a swipe that will not take rather than as an error, so it is pinned here.
 
 const still = (index: number): Phase => ({ kind: "still", index });
 const playing = (index: number): Phase => ({ kind: "playing", index });
 
-describe("afterTap, eight videos", () => {
-    test("the castle, standing still, starts playing where it is", () => {
-        expect(afterTap(still(0), 8)).toEqual(playing(0));
+describe("neighbor, eight videos", () => {
+    test("next is the one after, and the last leads back to the castle", () => {
+        expect(neighbor(3, "next", 8)).toBe(4);
+        expect(neighbor(7, "next", 8)).toBe(0);
     });
 
-    test("a room that has finished moves on to the next, which will play", () => {
-        expect(afterTap(still(3), 8)).toEqual({ kind: "transition", from: 3, to: 4, then: "play" });
+    test("previous is the one before, and there is nothing before the castle", () => {
+        expect(neighbor(4, "previous", 8)).toBe(3);
+        expect(neighbor(1, "previous", 8)).toBe(0);
+        expect(neighbor(0, "previous", 8)).toBeNull();
+    });
+});
+
+describe("arrival", () => {
+    test("a room plays from its start; the castle stands still", () => {
+        expect(arrival(5)).toEqual(playing(5));
+        expect(arrival(0)).toEqual(still(0));
+    });
+});
+
+describe("stepFor", () => {
+    test("forward from the castle standing still plays the approach, in place", () => {
+        expect(stepFor(still(0), "next", 8)).toEqual({ kind: "phase", phase: playing(0) });
     });
 
-    test("a room still playing moves on too, without waiting for its end", () => {
-        expect(afterTap(playing(2), 8)).toEqual({ kind: "transition", from: 2, to: 3, then: "play" });
+    test("forward while the approach plays slides on to the first room", () => {
+        expect(stepFor(playing(0), "next", 8)).toEqual({ kind: "slide", to: 1 });
     });
 
-    test("the castle playing moves on to the first room", () => {
-        expect(afterTap(playing(0), 8)).toEqual({ kind: "transition", from: 0, to: 1, then: "play" });
+    test("back from the castle goes nowhere", () => {
+        expect(stepFor(still(0), "previous", 8)).toEqual({ kind: "none" });
+        expect(stepFor(playing(0), "previous", 8)).toEqual({ kind: "none" });
     });
 
-    test("the last room leads back to the castle, which stands still", () => {
-        expect(afterTap(still(7), 8)).toEqual({ kind: "transition", from: 7, to: 0, then: "still" });
-        expect(afterTap(playing(7), 8)).toEqual({ kind: "transition", from: 7, to: 0, then: "still" });
+    test("rooms slide either way, playing or finished", () => {
+        expect(stepFor(still(3), "next", 8)).toEqual({ kind: "slide", to: 4 });
+        expect(stepFor(playing(3), "previous", 8)).toEqual({ kind: "slide", to: 2 });
+        expect(stepFor(still(1), "previous", 8)).toEqual({ kind: "slide", to: 0 });
     });
 
-    test("a tap during a transition changes nothing", () => {
-        const moving: Phase = { kind: "transition", from: 1, to: 2, then: "play" };
-        expect(afterTap(moving, 8)).toBe(moving);
+    test("forward from the last room slides back to the castle", () => {
+        expect(stepFor(still(7), "next", 8)).toEqual({ kind: "slide", to: 0 });
     });
 });
 
 describe("afterVideoEnds", () => {
-    test("the castle carries on into the first room by itself", () => {
-        expect(afterVideoEnds(playing(0), 8)).toEqual({ kind: "transition", from: 0, to: 1, then: "play" });
+    test("the approach carries on into the first room by itself", () => {
+        expect(afterVideoEnds(playing(0), 8)).toEqual({ kind: "slide", to: 1 });
     });
 
-    test("a room stays on its last frame until the next tap", () => {
-        expect(afterVideoEnds(playing(1), 8)).toEqual(still(1));
-        expect(afterVideoEnds(playing(7), 8)).toEqual(still(7));
+    test("a room stays on its last frame", () => {
+        expect(afterVideoEnds(playing(1), 8)).toEqual({ kind: "phase", phase: still(1) });
+        expect(afterVideoEnds(playing(7), 8)).toEqual({ kind: "phase", phase: still(7) });
     });
 
-    test("anything not playing is left as it is", () => {
-        expect(afterVideoEnds(still(4), 8)).toEqual(still(4));
-    });
-
-    test("a lone video simply stops", () => {
-        expect(afterVideoEnds(playing(0), 1)).toEqual(still(0));
+    test("anything not playing is left alone, and a lone video simply stops", () => {
+        expect(afterVideoEnds(still(4), 8)).toEqual({ kind: "none" });
+        expect(afterVideoEnds(playing(0), 1)).toEqual({ kind: "phase", phase: still(0) });
     });
 });
 
-describe("afterTransition", () => {
-    test("arrives playing or standing still, as the transition was told", () => {
-        expect(afterTransition({ kind: "transition", from: 2, to: 3, then: "play" })).toEqual(playing(3));
-        expect(afterTransition({ kind: "transition", from: 7, to: 0, then: "still" })).toEqual(still(0));
+describe("swipeCompletes", () => {
+    const width = 390;
+
+    test("a drag past a quarter of the screen takes, a short one does not", () => {
+        expect(swipeCompletes(-120, 0, width)).toBe(true);
+        expect(swipeCompletes(110, 0, width)).toBe(true);
+        expect(swipeCompletes(-60, 0, width)).toBe(false);
+    });
+
+    test("a quick flick takes even if short", () => {
+        expect(swipeCompletes(-40, -0.8, width)).toBe(true);
+    });
+
+    test("a flick back toward the start cancels a long drag", () => {
+        expect(swipeCompletes(-150, 0.8, width)).toBe(false);
+    });
+
+    test("a twitch is not a flick", () => {
+        expect(swipeCompletes(-6, -1.2, width)).toBe(false);
     });
 });
 
-describe("dissolve", () => {
-    test("starts on the outgoing video and ends on the incoming one", () => {
-        expect(dissolve(0)).toEqual({ out: 1, into: 0, dip: 0 });
-        expect(dissolve(1)).toEqual({ out: 0, into: 1, dip: 0 });
-    });
-
-    test("is solid blue at the hold point, with neither video showing", () => {
-        expect(dissolve(HOLD_POINT)).toEqual({ out: 0, into: 0, dip: 1 });
-    });
-
-    test("only fades out, then only fades in", () => {
-        let last = dissolve(0);
-        for (let t = 0.05; t <= 1.0001; t += 0.05) {
-            const now = dissolve(t);
-            expect(now.out).toBeLessThanOrEqual(last.out);
-            expect(now.into).toBeGreaterThanOrEqual(last.into);
-            expect(Math.min(now.out, now.into)).toBe(0);
-            last = now;
-        }
-    });
-
-    test("clamps outside 0 to 1", () => {
-        expect(dissolve(-1)).toEqual(dissolve(0));
-        expect(dissolve(2)).toEqual(dissolve(1));
+describe("rubberBand", () => {
+    test("gives way less and less, and never past a fraction of the screen", () => {
+        const width = 390;
+        expect(Math.abs(rubberBand(-100, width))).toBeLessThan(100);
+        expect(Math.abs(rubberBand(-300, width))).toBeGreaterThan(Math.abs(rubberBand(-100, width)));
+        expect(Math.abs(rubberBand(-5000, width))).toBeLessThan(width * 0.3);
+        expect(Math.sign(rubberBand(80, width))).toBe(1);
+        expect(rubberBand(0, width)).toBe(0);
     });
 });
 

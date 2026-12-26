@@ -169,8 +169,8 @@
   --animate-drift-out-left: drift-out-left 2.2s ease-in-out infinite;
   --animate-drift-out-right: drift-out-right 2.2s ease-in-out infinite;
   --animate-drift-down: drift-down 2.2s ease-in-out infinite;
-  /* A finger pressing the screen, for the tap hint over the castle videos. */
-  --animate-tap: tap 1.6s ease-in-out infinite;
+  /* A finger sweeping left, for the swipe hint over the castle videos. */
+  --animate-swipe-left: swipe-left 1.8s ease-in-out infinite;
 
   @keyframes drift-out-left {
     0%,
@@ -192,15 +192,23 @@
     }
   }
 
-  /* A finger pressing down and lifting: the tap hint over the castle videos. */
-  @keyframes tap {
-    0%,
-    60%,
-    100% {
-      transform: translateY(0) scale(1);
+  /* A finger sweeping from right to left and fading, then starting again: the swipe
+   * hint over the castle videos. */
+  @keyframes swipe-left {
+    0% {
+      transform: translateX(1.5rem);
+      opacity: 0;
     }
-    30% {
-      transform: translateY(0.25rem) scale(0.88);
+    20% {
+      opacity: 1;
+    }
+    70% {
+      transform: translateX(-1.5rem);
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(-1.5rem);
+      opacity: 0;
     }
   }
 

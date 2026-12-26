@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PointerIcon } from "lucide-react";
+import { ChevronsLeftIcon, PointerIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cinzel } from "./fonts";
 
-// Whether this visit has already been told to tap, per page. sessionStorage, as
+// Whether this visit has already been told to swipe, per page. sessionStorage, as
 // with the parallax pages' drag hint: once per visit, not once ever.
 const HINT_SEEN = "nalu:scroll-video-hint-seen";
 
 /**
  * The first-visit hint over `ScrollVideo`, in the style of the parallax pages'
- * "Desliza para explorar" band: tap the screen to begin. Fades in once the videos
- * are ready and retires at the first tap.
+ * "Desliza para explorar" band: swipe to the left to see the rooms. Fades in once
+ * the videos are ready and retires at the first swipe or arrow.
  *
  * Named for the scroll it once asked for.
  */
@@ -32,7 +32,7 @@ export function ScrollDownHint({ ready, dismissed }: { ready: boolean; dismissed
         return () => cancelAnimationFrame(frame);
     }, [ready, dismissed]);
 
-    // Answered by the first tap, for the rest of the visit.
+    // Answered by the first swipe or arrow, for the rest of the visit.
     useEffect(() => {
         if (!dismissed) return;
         try {
@@ -59,16 +59,17 @@ export function ScrollDownHint({ ready, dismissed }: { ready: boolean; dismissed
                 }}
             />
             <div className={`${cinzel.className} relative flex w-full flex-col items-center gap-3 px-6 text-center`}>
-                <span className="indent-[0.1em] text-[22px] font-semibold tracking-widest text-ink-bright uppercase min-[380px]:text-2xl">
-                    Toca la pantalla
+                <span className="indent-[0.06em] text-[19px] font-semibold tracking-[0.06em] whitespace-nowrap text-ink-bright uppercase min-[380px]:text-[21px] min-[380px]:tracking-[0.08em] min-[380px]:indent-[0.08em]">
+                    Desliza a la izquierda
                 </span>
                 <span className="text-[15px] tracking-[0.12em] text-ink uppercase min-[380px]:text-base min-[380px]:tracking-[0.2em]">
                     para ver los tipos de curso
                 </span>
-                <PointerIcon
-                    aria-hidden
-                    className="mt-1 size-12 animate-tap text-ink motion-reduce:animate-none"
-                />
+                {/* A finger sweeping left, the way the gesture goes. */}
+                <span aria-hidden className="mt-1 flex animate-swipe-left items-center text-ink motion-reduce:animate-none">
+                    <ChevronsLeftIcon className="size-9" />
+                    <PointerIcon className="size-12" />
+                </span>
             </div>
         </div>
     );

@@ -1,20 +1,38 @@
 "use client";
 
-import { type ReactNode, type Ref, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { MOBILE_PORTRAIT_QUERY, useMediaQuery } from "./PhoneOrDesktop";
 import {
-    afterTap,
-    afterTransition,
     afterVideoEnds,
+    arrival,
     coverPoint,
-    dissolve,
-    HOLD_POINT,
+    type Direction,
     type Phase,
     revealAmount,
+    rubberBand,
+    stepFor,
+    swipeCompletes,
 } from "./scrollVideoTimeline";
 import { ScrollDownHint } from "./ScrollDownHint";
 import { ScrollVideoCurtain } from "./ScrollVideoCurtain";
 
+// The dark-blue gap between two videos side by side, in pixels.
+const SLIDE_GAP = 16;
+// A full slide from one video to the next, in ms; a swipe let go partway takes the rest of it.
+const SLIDE_MS = 420;
+const MIN_SLIDE_MS = 160;
+// The castle's approach running on into the first room, with no finger behind it.
+const AUTO_SLIDE_MS = 700;
+// A drag let go short of the next video, springing back.
+const SPRING_MS = 320;
+// How far a finger must move (px) before it counts as a drag, and which way.
+const DRAG_SLOP = 10;
+// The stretch of a drag (ms) its speed at release is measured over.
+const VELOCITY_WINDOW_MS = 100;
+// How long after a drag (ms) a click is taken to be the drag's own, and ignored.
+const CLICK_AFTER_DRAG_MS = 500;
 // Share of a video's length an overlay takes to fade in once its moment arrives.
 const REVEAL_SPAN = 0.08;
 // How far an overlay rises as it fades in, in pixels.
@@ -48,7 +66,7 @@ const DRIFT_TOLERANCE = 0.2;
 // Times a video may be caught running before its element is replaced.
 const MAX_DRIFTS = 2;
 
-// Videos play only when a tap (or the castle running into the first room) says so,
+// Videos play only when a swipe or an arrow (or arriving at a room) says so,
 // and as the last resort in `attach`. Anything else that starts one (the browser
 // resuming media when the phone wakes, say) is stopped at once, so nothing on
 // screen moves that the visitor did not ask for.
@@ -210,25 +228,22 @@ export type ScrollScene = {
 type Props = {
     /** Videos in play order, each with whatever floats over it. */
     scenes: ScrollScene[];
-    /** How long the dark-blue passage from one video to the next takes, in ms. */
-    transitionMs?: number;
-    /** Blur at the darkest point of a dissolve, in pixels. */
-    maxBlur?: number;
     /** Shows a readout of progress and playheads. */
     debug?: boolean;
 };
 
 /**
- * Videos filling the screen that move only when it is tapped. The first (the
- * castle) stands still until a tap plays it, and runs straight on into the second.
- * From there each video plays once and stays on its last frame; a tap anywhere but
- * a button passes through the dark blue of the site to the next, which plays. After
- * the last, a tap leads back to the first, standing still, and it all starts over.
+ * Videos side by side, swiped through like an iPhone's photos: a swipe to the left
+ * (or the right arrow) brings the next, a swipe to the right (or the left arrow) the
+ * one before. The first, the castle, stands still and has nothing before it; going
+ * forward from it plays its approach, which runs straight on into the first room.
+ * Every room plays from its start on arriving and stays on its last frame. Forward
+ * from the last room leads back to the castle.
  *
  * Named for the scroll that drove it at first; the rules now live in
  * `scrollVideoTimeline`.
  */
-export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug = false }: Props) {
+export function ScrollVideo({ scenes, debug = false }: Props) {
     const stageRef = useRef<HTMLDivElement>(null);
     const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
     const overlayRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -237,7 +252,6 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
         (scene.overlays ?? []).map(overlay => ({ ...overlay, sceneIndex })),
     );
     const hudRef = useRef<HTMLDivElement>(null);
-    const ornamentRef = useRef<HTMLDivElement>(null);
     // Download progress per video, 0 to 1, in whole percents.
     const [loaded, setLoaded] = useState<number[]>([]);
     // Bumped each time a download finishes, so it gets loaded into its element.
@@ -250,10 +264,12 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
     // solid blue under a curtain until it is ready, then carries on into it.
     const [hold, setHold] = useState<{ index: number; id: number } | null>(null);
     const holdRef = useRef<number | null>(null);
-    // Handles a tap on the stage; set while the videos are ready.
-    const tapRef = useRef<(() => void) | null>(null);
-    // Whether the visitor has tapped yet, which retires the hint.
-    const [tapped, setTapped] = useState(false);
+    // Moves one video either way, for the arrows; set while the videos are ready.
+    const goRef = useRef<((direction: Direction) => void) | null>(null);
+    // The video on screen, for the arrows and the dots.
+    const [current, setCurrent] = useState(0);
+    // Whether the visitor has swiped or pressed an arrow yet, which retires the hint.
+    const [moved, setMoved] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Counts returns to the page after it was hidden. Each one starts the videos over
     // in brand-new <video> elements, since a phone can leave the old ones stuck.
@@ -431,20 +447,44 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
     }, [session, ready, log]);
 
 
-    // Taps and the ends of videos move the page from one phase to the next (see
-    // `scrollVideoTimeline`). Each frame of a playing video or a transition, every
-    // video and overlay is styled straight through the DOM, with no React render; a
-    // video standing still costs nothing.
+    // Swipes, the arrows and the ends of videos move the page from one video to the
+    // next (see `scrollVideoTimeline`). The videos sit side by side like an iPhone's
+    // photos: a drag pulls the one on screen along under the finger with its
+    // neighbour coming in from the edge, and letting go either finishes the move or
+    // springs back. Each frame of a drag, a slide or a playing video, every video and
+    // overlay is placed straight through the DOM, with no React render; a video
+    // standing still costs nothing.
     useEffect(() => {
         if (!ready) return;
         const stage = stageRef.current;
         const videos = videoRefs.current.filter((v): v is HTMLVideoElement => v != null);
         if (!stage || videos.length === 0) return;
+        const count = videos.length;
 
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const passage = reduceMotion ? 0 : transitionMs;
         let phase: Phase = { kind: "still", index: 0 };
-        let transitionStart = 0;
+        // Arrived at a video that has not downloaded yet: it waits under the curtain.
+        let waitingFor: number | null = null;
+        // How far the video on screen is pulled sideways, and the neighbour coming in.
+        let offset = 0;
+        let towards: { to: number; direction: Direction } | null = null;
+        let drag: {
+            id: number;
+            x0: number;
+            y0: number;
+            axis: "x" | "y" | null;
+            samples: { x: number; t: number }[];
+        } | null = null;
+        let slide: { from: number; to: number; start: number; duration: number; done: () => void } | null = null;
+        // When the last drag ended, so the click the browser may send straight after it
+        // does not press the button the finger was over. Timed, rather than a flag
+        // cleared by the next touch, so a later click with no touch before it (the
+        // keyboard on an arrow) still works.
+        let dragEndedAt = Number.NEGATIVE_INFINITY;
+        // Whether the browser has refused a play that was not inside a gesture (iOS in
+        // Low Power Mode). From then on a swipe or an arrow starts the next room playing
+        // as the finger lifts, still inside the gesture, rather than once it has slid in.
+        let restricted = false;
         let frame = 0;
 
         // Every time the videos become ready, they start from the castle, standing still:
@@ -456,6 +496,8 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
             if (Math.abs(video.currentTime - FIRST_FRAME) > 0.01) seekTo(video, FIRST_FRAME);
         });
 
+        // The distance between two videos side by side.
+        const pitch = () => stage.clientWidth + SLIDE_GAP;
         const playhead = (video: HTMLVideoElement) =>
             video.duration > 0 ? Math.min(1, video.currentTime / video.duration) : 0;
 
@@ -463,11 +505,12 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
             allowed.add(video);
             wanted.delete(video);
             video.play().catch(() => {
-                // Refused, as in Low Power Mode outside a tap: it waits on its frame,
-                // and the next tap plays it from inside the gesture.
+                // Refused, as in Low Power Mode outside a gesture: it waits on its frame,
+                // and the next arrow plays it from inside the gesture.
+                restricted = true;
                 allowed.delete(video);
                 wanted.set(video, video.currentTime);
-                log("a play was refused; waiting for a tap");
+                log("a play was refused; waiting for a gesture");
             });
         };
         const stop = (video: HTMLVideoElement) => {
@@ -475,106 +518,159 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
             video.pause();
             wanted.set(video, video.currentTime);
         };
+        // Back to its first frame, out of sight, for the next time it comes in.
+        const park = (index: number) => {
+            const video = videos[index];
+            if (!primedRef.current[index] || video.seeking) return;
+            if (Math.abs(video.currentTime - FIRST_FRAME) > 0.01) seekTo(video, FIRST_FRAME);
+        };
 
         const enter = (next: Phase) => {
-            const previous = phase;
             phase = next;
-            log(`${previous.kind} → ${next.kind} ${next.kind === "transition" ? `v${next.from + 1}→v${next.to + 1}` : `v${next.index + 1}`}`);
-            if (next.kind === "playing") play(videos[next.index]);
-            if (next.kind === "still") stop(videos[next.index]);
-            if (next.kind === "transition") {
-                // The outgoing video freezes on the frame it had reached; the incoming
-                // one waits, unseen, on its first.
-                stop(videos[next.from]);
-                if (primedRef.current[next.to] && next.to !== next.from) seekTo(videos[next.to], FIRST_FRAME);
-                transitionStart = performance.now();
-            }
+            setCurrent(next.index);
+            log(`${next.kind} v${next.index + 1}`);
+            const video = videos[next.index];
+            if (next.kind === "playing") {
+                if (video.currentTime > 0.05 && video.ended) seekTo(video, FIRST_FRAME);
+                play(video);
+            } else stop(video);
             wake();
+        };
+
+        // The slide has finished: the neighbour is the video on screen now.
+        const arrive = (index: number) => {
+            const from = phase.index;
+            offset = 0;
+            towards = null;
+            if (from !== index) {
+                stop(videos[from]);
+                park(from);
+            }
+            if (!primedRef.current[index]) {
+                waitingFor = index;
+                phase = { kind: "still", index };
+                setCurrent(index);
+                holdRef.current = index;
+                log(`v${index + 1} not here yet, holding`);
+                setHold({ index, id: performance.now() });
+                wake();
+                return;
+            }
+            enter(arrival(index));
+        };
+
+        const animate = (to: number, duration: number, done: () => void) => {
+            if (reduceMotion || duration <= 0) {
+                offset = to;
+                done();
+                wake();
+                return;
+            }
+            slide = { from: offset, to, start: performance.now(), duration, done };
+            wake();
+        };
+        const slideTo = (to: number, direction: Direction, duration: number) => {
+            towards = { to, direction };
+            park(to);
+            animate(direction === "next" ? -pitch() : pitch(), duration, () => arrive(to));
+        };
+        const springBack = () =>
+            animate(0, SPRING_MS, () => {
+                towards = null;
+            });
+
+        // An arrow, or the castle's approach running on into the first room.
+        const go = (direction: Direction, duration = SLIDE_MS) => {
+            if (drag || slide || waitingFor != null) return;
+            // A play the browser refused outside a gesture is retried inside this one.
+            const video = videos[phase.index];
+            if (phase.kind === "playing" && video.paused && !video.ended) {
+                play(video);
+                wake();
+                return;
+            }
+            const step = stepFor(phase, direction, count);
+            if (step.kind === "slide") {
+                slideTo(step.to, direction, duration);
+                // Inside the press, when plays outside a gesture are refused.
+                if (restricted && arrival(step.to).kind === "playing" && primedRef.current[step.to]) {
+                    play(videos[step.to]);
+                }
+            } else if (step.kind === "phase") enter(step.phase);
         };
 
         const tick = () => {
             frame = 0;
             const now = performance.now();
-            const layers: ({ opacity: number; blur: number; presence: number } | null)[] = videos.map(() => null);
-            let dip = 0;
             let moving = false;
 
-            if (phase.kind === "transition") {
-                let t = passage > 0 ? (now - transitionStart) / passage : 1;
-                // The next video has not arrived: the transition waits in its solid blue.
-                if (!primedRef.current[phase.to] && t >= HOLD_POINT) {
-                    t = HOLD_POINT;
-                    transitionStart = now - HOLD_POINT * passage;
-                    if (holdRef.current == null) {
-                        holdRef.current = phase.to;
-                        log(`v${phase.to + 1} not here yet, holding`);
-                        setHold({ index: phase.to, id: now });
-                    }
-                }
+            if (slide) {
+                const t = Math.min(1, (now - slide.start) / slide.duration);
+                // Ease out: quick to leave the finger, gentle to land.
+                offset = slide.from + (slide.to - slide.from) * (1 - (1 - t) ** 3);
                 if (t >= 1) {
-                    holdRef.current = null;
-                    // Back to its first frame, out of sight, for the next time round.
-                    if (phase.from !== phase.to) seekTo(videos[phase.from], FIRST_FRAME);
-                    enter(afterTransition(phase));
-                    return;
+                    const done = slide.done;
+                    offset = slide.to;
+                    slide = null;
+                    done();
                 }
-                const fade = dissolve(t);
-                dip = fade.dip;
-                layers[phase.from] = { opacity: fade.out, blur: (1 - fade.out) * maxBlur, presence: fade.out };
-                if (phase.to !== phase.from || t >= HOLD_POINT) {
-                    layers[phase.to] = { opacity: fade.into, blur: (1 - fade.into) * maxBlur, presence: fade.into };
-                }
+                // One more frame after landing, to catch a video that ended meanwhile.
                 moving = true;
-            } else {
-                const video = videos[phase.index];
-                layers[phase.index] = { opacity: 1, blur: 0, presence: 1 };
-                if (phase.kind === "playing") {
-                    if (video.ended) {
-                        enter(afterVideoEnds(phase, videos.length));
-                        return;
-                    }
-                    // A refused play leaves it paused; the loop rests until a tap.
-                    moving = !video.paused;
-                }
             }
 
-            const shortSide = Math.min(window.innerWidth, window.innerHeight);
+            if (waitingFor != null) {
+                if (primedRef.current[waitingFor]) {
+                    const index = waitingFor;
+                    waitingFor = null;
+                    holdRef.current = null;
+                    enter(arrival(index));
+                    return;
+                }
+                moving = true;
+            }
+
+            const current = videos[phase.index];
+            if (phase.kind === "playing" && !drag && !slide && waitingFor == null) {
+                if (current.ended) {
+                    const step = afterVideoEnds(phase, count);
+                    if (step.kind === "slide") slideTo(step.to, "next", AUTO_SLIDE_MS);
+                    else if (step.kind === "phase") enter(step.phase);
+                    return;
+                }
+            }
+            // A playing video keeps the loop going for its overlays; a refused play rests.
+            if (phase.kind === "playing" && !current.paused) moving = true;
+
+            const step = pitch();
+            const placeOf = (i: number) => {
+                if (i === phase.index) return offset;
+                if (towards && i === towards.to) return offset + (towards.direction === "next" ? step : -step);
+                return null;
+            };
+
             videos.forEach((video, i) => {
-                const layer = primedRef.current[i] ? layers[i] : null;
-                if (!layer || layer.opacity <= 0) {
+                const x = primedRef.current[i] ? placeOf(i) : null;
+                if (x == null || Math.abs(x) >= step) {
                     video.style.visibility = "hidden";
                     return;
                 }
                 video.style.visibility = "visible";
-                video.style.opacity = String(layer.opacity);
-                const blur = reduceMotion ? 0 : layer.blur;
-                video.style.filter = blur > 0.1 ? `blur(${blur}px)` : "none";
-                // A blurred edge fades to transparent; growing the video by twice
-                // the blur keeps that soft rim off screen.
-                video.style.transform = `scale(${1 + (2 * blur) / shortSide})`;
+                video.style.transform = `translate3d(${x}px, 0, 0)`;
             });
-
-            const ornament = ornamentRef.current;
-            if (ornament) {
-                // Shows only near the darkest point, growing slightly as it comes.
-                const amount = Math.min(1, Math.max(0, (dip - 0.6) / 0.4));
-                ornament.style.opacity = String(amount);
-                ornament.style.transform = `translate(-50%, -50%) scale(${0.92 + 0.08 * amount})`;
-            }
 
             const stageSize = { width: stage.clientWidth, height: stage.clientHeight };
             overlays.forEach((overlay, i) => {
                 const element = overlayRefs.current[i];
-                const layer = primedRef.current[overlay.sceneIndex] ? layers[overlay.sceneIndex] : null;
                 const video = videos[overlay.sceneIndex];
                 if (!element || !video) return;
+                const x = primedRef.current[overlay.sceneIndex] ? placeOf(overlay.sceneIndex) : null;
 
-                const amount = layer ? revealAmount(playhead(video), overlay.revealAt, REVEAL_SPAN) * layer.presence : 0;
+                const amount = x == null ? 0 : revealAmount(playhead(video), overlay.revealAt, REVEAL_SPAN);
                 element.style.visibility = amount > 0 ? "visible" : "hidden";
-                if (amount === 0) return;
+                if (amount === 0 || x == null) return;
 
                 // Pinned to its spot in the frame, wherever the crop puts it on this screen,
-                // but never under the navbar or off the bottom.
+                // but never under the navbar or off the bottom; carried along by a slide.
                 const scale = overlay.scale ?? 1;
                 const halfHeight = (element.offsetHeight * scale) / 2;
                 const spot = coverPoint(overlay, { width: video.videoWidth, height: video.videoHeight }, stageSize);
@@ -585,16 +681,16 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
                 const rise = reduceMotion ? 0 : (1 - amount) * REVEAL_RISE;
                 element.style.opacity = String(amount);
                 element.style.transform =
-                    `translate(${spot.left}px, ${top}px) translate(-50%, -50%) ` +
+                    `translate(${spot.left + x}px, ${top}px) translate(-50%, -50%) ` +
                     `translateY(${rise}px) scale(${scale})`;
-                // Only pressable once it is clearly there.
-                element.style.pointerEvents = amount > 0.6 ? "auto" : "none";
+                // Only pressable once it is clearly there, and not mid-move.
+                element.style.pointerEvents = amount > 0.6 && offset === 0 ? "auto" : "none";
             });
 
             if (debug && hudRef.current) {
                 hudRef.current.textContent =
-                    `${phase.kind}  ·  ` +
-                    videos.map((v, i) => `v${i + 1} ${layers[i] ? `${v.currentTime.toFixed(2)}s` : "—"}`).join("  ");
+                    `${phase.kind} v${phase.index + 1} offset ${Math.round(offset)}  ·  ` +
+                    videos.map((v, i) => `v${i + 1} ${v.currentTime.toFixed(2)}s`).join("  ");
             }
 
             if (moving) frame = requestAnimationFrame(tick);
@@ -604,18 +700,91 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
             if (!frame) frame = requestAnimationFrame(tick);
         }
 
-        tapRef.current = () => {
-            // A play the browser refused outside a tap is retried inside this one.
-            if (phase.kind === "playing") {
-                const video = videos[phase.index];
-                if (video.paused && !video.ended) {
-                    play(video);
-                    wake();
+        const onPointerDown = (event: PointerEvent) => {
+            if (!event.isPrimary || drag || slide || waitingFor != null) return;
+            // The arrows are pressed, not dragged.
+            if ((event.target as Element).closest("[data-video-arrow]")) return;
+            drag = {
+                id: event.pointerId,
+                x0: event.clientX,
+                y0: event.clientY,
+                axis: null,
+                samples: [{ x: event.clientX, t: event.timeStamp }],
+            };
+        };
+        const onPointerMove = (event: PointerEvent) => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const dx = event.clientX - drag.x0;
+            const dy = event.clientY - drag.y0;
+            if (drag.axis == null) {
+                if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+                drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+                if (drag.axis === "x") {
+                    stage.setPointerCapture(event.pointerId);
+                    setMoved(true);
+                }
+            }
+            if (drag.axis !== "x") return;
+            drag.samples.push({ x: event.clientX, t: event.timeStamp });
+            while (drag.samples.length > 2 && event.timeStamp - drag.samples[0].t > VELOCITY_WINDOW_MS) {
+                drag.samples.shift();
+            }
+            const direction: Direction = dx < 0 ? "next" : "previous";
+            const step = stepFor(phase, direction, count);
+            if (step.kind === "slide") {
+                if (towards?.to !== step.to) park(step.to);
+                towards = { to: step.to, direction };
+                offset = dx;
+            } else {
+                // Nothing to slide to this way (or the castle, which plays rather than
+                // slides): it gives a little and comes back.
+                towards = null;
+                offset = rubberBand(dx, stage.clientWidth);
+            }
+            wake();
+        };
+        const onPointerUp = (event: PointerEvent) => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const finished = drag;
+            drag = null;
+            if (finished.axis !== "x") return;
+            dragEndedAt = event.timeStamp;
+            const dx = event.clientX - finished.x0;
+            const first = finished.samples[0];
+            const last = { x: event.clientX, t: event.timeStamp };
+            const velocity = last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+            const direction: Direction = dx < 0 ? "next" : "previous";
+            const step = stepFor(phase, direction, count);
+            if (event.type === "pointerup" && swipeCompletes(dx, velocity, stage.clientWidth)) {
+                if (step.kind === "slide") {
+                    // The rest of the way at about the speed it was going.
+                    const remaining = 1 - Math.min(1, Math.abs(dx) / pitch());
+                    slideTo(step.to, direction, Math.max(MIN_SLIDE_MS, SLIDE_MS * remaining));
+                    if (restricted && arrival(step.to).kind === "playing" && primedRef.current[step.to]) {
+                        play(videos[step.to]);
+                    }
+                    return;
+                }
+                if (step.kind === "phase") {
+                    springBack();
+                    enter(step.phase);
                     return;
                 }
             }
-            const next = afterTap(phase, videos.length);
-            if (next !== phase) enter(next);
+            springBack();
+        };
+        // A drag ends in the browser's click on whatever it started over; that click
+        // must not press the button the finger happened to land on.
+        const onClickCapture = (event: MouseEvent) => {
+            if (event.timeStamp - dragEndedAt > CLICK_AFTER_DRAG_MS) return;
+            dragEndedAt = Number.NEGATIVE_INFINITY;
+            event.preventDefault();
+            event.stopPropagation();
+        };
+
+        goRef.current = direction => {
+            setMoved(true);
+            go(direction);
         };
 
         // A backstop to the play guard in `attach`, which only hears about plays the
@@ -649,21 +818,32 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
         }, WATCHDOG_MS);
 
         enter(phase);
+        stage.addEventListener("pointerdown", onPointerDown);
+        stage.addEventListener("pointermove", onPointerMove);
+        stage.addEventListener("pointerup", onPointerUp);
+        stage.addEventListener("pointercancel", onPointerUp);
+        stage.addEventListener("click", onClickCapture, true);
         window.addEventListener("resize", wake);
         return () => {
-            tapRef.current = null;
+            goRef.current = null;
             clearInterval(watchdog);
+            stage.removeEventListener("pointerdown", onPointerDown);
+            stage.removeEventListener("pointermove", onPointerMove);
+            stage.removeEventListener("pointerup", onPointerUp);
+            stage.removeEventListener("pointercancel", onPointerUp);
+            stage.removeEventListener("click", onClickCapture, true);
             window.removeEventListener("resize", wake);
             cancelAnimationFrame(frame);
             // Leaving the page (or a restart): nothing plays on unseen.
             videos.forEach(video => {
                 allowed.delete(video);
                 video.pause();
+                video.style.transform = "";
             });
         };
         // `overlays` is rebuilt each render from `scenes`, which only change with `sourceKey`.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ready, transitionMs, maxBlur, debug, sourceKey, log]);
+    }, [ready, debug, sourceKey, log]);
 
     return (
         <>
@@ -689,19 +869,13 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
                 />
             )}
             <section className="relative">
-                {/* One screen, tapped rather than scrolled. Taps on a link or button
-                    (the "Ver Cursos" doorways) do what they say and nothing else.
-                    `touch-manipulation` drops the double-tap zoom, so a tap answers
-                    at once. */}
+                {/* One screen, swiped sideways. `touch-none` hands every finger
+                    movement on it to the page rather than to the browser's own
+                    scrolling and zooming, so a drag follows the finger. */}
                 <div
                     ref={stageRef}
-                    onClick={event => {
-                        if ((event.target as Element).closest("a, button, [role='button']")) return;
-                        setTapped(true);
-                        tapRef.current?.();
-                    }}
-                    className="relative h-dvh cursor-pointer touch-manipulation overflow-hidden select-none"
-                    // The blue the videos fade into: the site's navy, lifted toward the centre.
+                    className="relative h-dvh touch-none overflow-hidden select-none"
+                    // The blue between the videos as they slide: the site's navy, lifted toward the centre.
                     style={{ background: "radial-gradient(ellipse at center, #16294a 0%, #0a1628 70%)" }}
                 >
                     {sources.map((src, i) => (
@@ -715,13 +889,12 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
                             preload="none"
                             disablePictureInPicture
                             aria-hidden
-                            className="absolute inset-0 size-full object-cover will-change-[opacity,filter,transform]"
+                            className="absolute inset-0 size-full object-cover will-change-transform"
                             style={{ visibility: i === 0 ? "visible" : "hidden" }}
                         />
                     ))}
 
-                    <TransitionOrnament ref={ornamentRef} />
-                    <ScrollDownHint ready={ready} dismissed={tapped} />
+                    <ScrollDownHint ready={ready} dismissed={moved} />
 
                     {overlays.map((overlay, i) => (
                         <div
@@ -735,6 +908,18 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
                             {overlay.node}
                         </div>
                     ))}
+
+                    {ready && (
+                        <>
+                            <SlideArrow
+                                direction="previous"
+                                hidden={current === 0}
+                                onPress={() => goRef.current?.("previous")}
+                            />
+                            <SlideArrow direction="next" onPress={() => goRef.current?.("next")} />
+                            <PageDots count={sources.length} current={current} />
+                        </>
+                    )}
 
                     {error && (
                         <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
@@ -760,23 +945,65 @@ export function ScrollVideo({ scenes, transitionMs = 1500, maxBlur = 24, debug =
     );
 }
 
-// The mark shown at the darkest point of a transition: a gold diamond between two
-// rules, after the ornament under "NALU" on the home page, with a soft glow.
-function TransitionOrnament({ ref }: { ref: Ref<HTMLDivElement> }) {
+// One of the two arrows at the screen's sides: where there is more to see, and a
+// way there for anyone who does not think to swipe. Drifts gently outward, toward
+// what it leads to.
+function SlideArrow({
+    direction,
+    hidden = false,
+    onPress,
+}: {
+    direction: Direction;
+    hidden?: boolean;
+    onPress: () => void;
+}) {
+    const next = direction === "next";
+    const Icon = next ? ChevronRightIcon : ChevronLeftIcon;
     return (
-        <div
-            ref={ref}
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 flex w-56 items-center gap-4 opacity-0 will-change-[opacity,transform]"
-            style={{ filter: "drop-shadow(0 0 10px rgba(250,206,73,0.45))" }}
+        <button
+            type="button"
+            data-video-arrow
+            aria-label={next ? "Siguiente" : "Anterior"}
+            aria-hidden={hidden}
+            tabIndex={hidden ? -1 : 0}
+            onClick={onPress}
+            className={cn(
+                "absolute top-1/2 z-30 flex size-12 -translate-y-1/2 items-center justify-center rounded-full",
+                "border border-gold/50 bg-[#0a1628]/70 text-gold shadow-lg shadow-black/40 backdrop-blur-sm",
+                "transition-opacity duration-300 focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none",
+                next ? "right-3" : "left-3",
+                hidden && "pointer-events-none opacity-0",
+            )}
         >
-            <span className="h-px flex-1 bg-linear-to-r from-transparent to-gold/80" />
-            <span className="flex items-center gap-2">
-                <span className="size-1.5 rotate-45 bg-gold/70" />
-                <span className="size-3 rotate-45 border border-gold bg-gold/20" />
-                <span className="size-1.5 rotate-45 bg-gold/70" />
+            <Icon
+                aria-hidden
+                className={cn(
+                    "size-7 motion-reduce:animate-none",
+                    next ? "animate-drift-out-right" : "animate-drift-out-left",
+                )}
+            />
+        </button>
+    );
+}
+
+// Where the visitor is among the videos, as an iPhone shows which page it is on:
+// one dot per video, the current one long and gold.
+function PageDots({ count, current }: { count: number; current: number }) {
+    return (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center gap-2">
+            <span className="sr-only" aria-live="polite">
+                {`Video ${current + 1} de ${count}`}
             </span>
-            <span className="h-px flex-1 bg-linear-to-l from-transparent to-gold/80" />
+            {Array.from({ length: count }, (_, i) => (
+                <span
+                    key={i}
+                    aria-hidden
+                    className={cn(
+                        "h-2 rounded-full shadow shadow-black/50 transition-all duration-300",
+                        i === current ? "w-6 bg-gold" : "w-2 bg-gold/40",
+                    )}
+                />
+            ))}
         </div>
     );
 }
