@@ -212,7 +212,7 @@ export type ScrollOverlay = {
     /** Where its centre sits in the video frame, as fractions of the frame's width and height. */
     x: number;
     y: number;
-    /** How far through its video (0 to 1) it starts to appear. */
+    /** How far through its video (0 to 1) it starts to appear; 0 means from the start. */
     revealAt: number;
     /** Size multiplier. */
     scale?: number;

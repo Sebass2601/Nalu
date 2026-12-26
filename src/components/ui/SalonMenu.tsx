@@ -4,6 +4,7 @@ import {
     BookOpenTextIcon,
     GiftIcon,
     GraduationCapIcon,
+    LibraryIcon,
     type LucideIcon,
     MegaphoneIcon,
     MenuIcon,
@@ -25,12 +26,13 @@ const ICONS: Record<(typeof SALON_ENTRANCES)[number]["id"], LucideIcon> = {
 
 const PAGES = [
     ...SALON_ENTRANCES.map(({ id, href, label }) => ({ href, label, Icon: ICONS[id] })),
-    // Not a doorway of the salon: there is no object on its table for it yet.
+    // Not doorways of the salon: there are no objects on its table for them yet.
     { href: "/galeria", label: "Galería de Nalu", Icon: PaletteIcon },
+    { href: "/biblioteca", label: "Biblioteca de Nalu", Icon: LibraryIcon },
 ];
 
-// Everything the salon at /mas leads to, and the gallery, one press away from any page. While that
-// page is hidden, this is the way to all of it.
+// Everything the salon at /mas leads to, and the two halls, one press away from any
+// page. While that page is hidden, this is the way to all of it.
 export function SalonMenu() {
     return <CornerMenu label="Más secciones de Nalu" Icon={MenuIcon} pages={PAGES} />;
 }

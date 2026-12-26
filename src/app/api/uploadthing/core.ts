@@ -5,6 +5,7 @@ import { canUpdateLessons } from "@/app/features/lessons/permissions/lessons";
 import { canUpdateProducts } from "@/app/features/products/permissions/products";
 import { canUpdateCourses } from "@/app/features/courses/permissions/courses";
 import { canUpdateAnnouncements } from "@/app/features/announcements/permissions/announcements";
+import { canManageBiblioteca } from "@/app/features/biblioteca/permissions/biblioteca";
 import { canManageGaleria } from "@/app/features/galeria/permissions/galeria";
 import { canManageGrimorio } from "@/app/features/grimorio/permissions/grimorio";
 import { MAX_IMAGES_PER_UPLOAD } from "@/lib/imageUploads.constants";
@@ -94,6 +95,23 @@ export const fileRouter = {
             const user = await getCurrentUser();
 
             if (!canManageGaleria({ role: user.role })) {
+                throw new UploadThingError("No autorizado");
+            }
+
+            return { userId: user.userId };
+        })
+        .onUploadComplete(async ({ file }) => {
+            return { url: file.ufsUrl };
+        }),
+
+    // The cover of one book in the Biblioteca, with the same room as a painting.
+    bibliotecaImage: f({
+        image: { maxFileSize: "8MB", maxFileCount: 1 }
+    })
+        .middleware(async () => {
+            const user = await getCurrentUser();
+
+            if (!canManageBiblioteca({ role: user.role })) {
                 throw new UploadThingError("No autorizado");
             }
 

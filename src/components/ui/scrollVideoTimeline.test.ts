@@ -123,6 +123,11 @@ describe("revealAmount", () => {
     test("eases through the span", () => {
         expect(revealAmount(0.3, 0.25, 0.1)).toBeCloseTo(0.5);
     });
+
+    test("a reveal point of 0 means fully there from the first frame", () => {
+        expect(revealAmount(0, 0, 0.1)).toBe(1);
+        expect(revealAmount(0.5, 0, 0.1)).toBe(1);
+    });
 });
 
 describe("coverPoint", () => {

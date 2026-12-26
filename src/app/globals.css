@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Inside a `Hall` (components/hall) that is clearly wider than tall, where a book
+ * and its review stand side by side. */
+@custom-variant wide-hall (@container (min-aspect-ratio: 6/5));
 
 @theme inline {
   --color-background: var(--background);

@@ -1,0 +1,1 @@
+ALTER TABLE "biblioteca" ADD COLUMN "amazonUrl" text;

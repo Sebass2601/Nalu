@@ -6,6 +6,7 @@ import {
   Controller,
   FormProvider,
   useFormContext,
+  useFormState,
   type ControllerProps,
   type FieldPath,
   type FieldValues,
@@ -39,9 +40,17 @@ const FormField = <
 }
 
 const useFormField = () => {
+  // react-hook-form hands out the same `formState` object every time and changes
+  // what is in it. The React Compiler takes the same object to mean the same
+  // contents, and left a field's error up after it had been put right.
+  "use no memo"
+
   const fieldContext = React.useContext(FormFieldContext)
   const itemContext = React.useContext(FormItemContext)
-  const { getFieldState, formState } = useFormContext()
+  const { getFieldState } = useFormContext()
+  // Listens for this field's changes itself, rather than count on the form around
+  // it being drawn again.
+  const formState = useFormState({ name: fieldContext?.name })
 
   if (!fieldContext) {
     throw new Error("useFormField should be used within <FormField>")

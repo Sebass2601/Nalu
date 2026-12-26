@@ -1,4 +1,4 @@
-// How a painting turns under a finger. Angles in degrees, distances in pixels.
+// How a painting or a book turns under a finger. Angles in degrees, distances in pixels.
 // Kept apart from the component so it can be tested without a browser.
 
 // A drag of 360px turns it half way round.
@@ -19,15 +19,21 @@ export function turnBy(start: Angles, dx: number, dy: number): Angles {
 }
 
 /**
- * Where it settles when let go at `velocity` px/ms: upright, and flat to the wall
- * showing its face or its back, whichever it was heading for.
+ * Where it settles when let go at `velocity` px/ms: the one of its `rests` it was
+ * heading for, by the shortest way round.
  */
-export function settle(angles: Angles, velocity: number): Angles {
+export function settle(angles: Angles, velocity: number, rests: readonly Angles[]): Angles {
     const heading = angles.y + velocity * DEGREES_PER_PX * CARRY_MS;
-    return { x: 0, y: Math.round(heading / 180) * 180 };
+    const nearest = rests.map(rest => ({
+        x: rest.x,
+        y: rest.y + Math.round((heading - rest.y) / 360) * 360,
+    }));
+    return nearest.reduce((best, rest) =>
+        Math.abs(rest.y - heading) < Math.abs(best.y - heading) ? rest : best
+    );
 }
 
-/** The turn (0 to 1 of full width) its shadow on the wall is drawn at. */
+/** The turn (0 to 1 of full width) a flat thing's shadow on the wall is drawn at. */
 export function shadowWidth(y: number) {
     return Math.max(0.12, Math.abs(Math.cos((y * Math.PI) / 180)));
 }

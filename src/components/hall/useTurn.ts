@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type PointerEvent, type RefObject } from "react";
-import { settle, shadowWidth, turnBy, type Angles } from "./paintingTurn";
+import { settle, shadowWidth, turnBy, type Angles } from "./turn";
 
 const SETTLE_MS = 800;
 // The stretch of a drag (ms) its speed at release is measured over.
@@ -15,17 +15,29 @@ type Hold = {
     samples: { x: number; t: number }[];
 };
 
-// Turns a painting under a finger or a mouse, and lets it swing flat again when
-// released. The angles go to `stageRef` as CSS variables, so a drag never
+// Turns something in 3D under a finger or a mouse, and lets it swing to rest again
+// when released. The angles go to `stageRef` as CSS variables, so a drag never
 // re-renders anything.
-export function usePaintingTurn(
+//
+// `rests` (the first one facing the room) and `away` must not change from one
+// render to the next.
+export function useTurn(
     stageRef: RefObject<HTMLElement | null>,
-    // Whether the visitor is standing at it. Walking away turns it back to face
-    // the room.
-    isCurrent: boolean,
-    onTurned: () => void
+    {
+        isCurrent,
+        rests,
+        away = rests[0],
+        onTurned,
+    }: {
+        // Whether the visitor is standing at it.
+        isCurrent: boolean;
+        rests: readonly Angles[];
+        // How it stands while nobody is at it. It swings to face whoever arrives.
+        away?: Angles;
+        onTurned: () => void;
+    }
 ) {
-    const angles = useRef<Angles>({ x: 0, y: 0 });
+    const angles = useRef<Angles>(away);
     const hold = useRef<Hold | null>(null);
     const frame = useRef(0);
 
@@ -38,12 +50,6 @@ export function usePaintingTurn(
         // Off the canvas when flat, across it by the time it is 45 degrees round.
         style?.setProperty("--sheen", `${(next.y % 180) - 35}%`);
     };
-
-    useEffect(() => {
-        if (!isCurrent) turnTo({ x: 0, y: 0 });
-        return () => cancelAnimationFrame(frame.current);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isCurrent]);
 
     const swingTo = (to: Angles) => {
         const from = angles.current;
@@ -61,6 +67,13 @@ export function usePaintingTurn(
         };
         frame.current = requestAnimationFrame(tick);
     };
+
+    useEffect(() => {
+        if (!isCurrent) turnTo(away);
+        else if (away !== rests[0]) swingTo(rests[0]);
+        return () => cancelAnimationFrame(frame.current);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isCurrent]);
 
     const onPointerDown = (event: PointerEvent<HTMLElement>) => {
         if (!event.isPrimary || event.button !== 0) return;
@@ -106,7 +119,7 @@ export function usePaintingTurn(
         const elapsed = event.timeStamp - first.t;
         const velocity = elapsed > 0 ? (event.clientX - first.x) / elapsed : 0;
         if (released.samples.length > 1) onTurned();
-        swingTo(settle(angles.current, velocity));
+        swingTo(settle(angles.current, velocity, rests));
     };
 
     return {

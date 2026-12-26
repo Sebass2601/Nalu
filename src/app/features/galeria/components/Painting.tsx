@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { useRef, type CSSProperties } from "react";
+import { useTurn } from "@/components/hall/useTurn";
 import { CANVAS_HEIGHT } from "../lib/frameProfile";
-import { usePaintingTurn } from "../lib/usePaintingTurn";
 import { lift, Moulding } from "./Moulding";
 
 export type Cuadro = {
@@ -15,6 +15,9 @@ export type Cuadro = {
     width: number;
     height: number;
 };
+
+// Flat to the wall, showing its face or its back.
+const RESTS = [{ x: 0, y: 0 }, { x: 0, y: 180 }];
 
 // One painting on the wall, in real 3D: the canvas, the moulding round it (see
 // Moulding) and a back.
@@ -36,7 +39,7 @@ export function Painting({
     onTurned: () => void;
 }) {
     const stageRef = useRef<HTMLDivElement>(null);
-    const handlers = usePaintingTurn(stageRef, isCurrent, onTurned);
+    const handlers = useTurn(stageRef, { isCurrent, rests: RESTS, onTurned });
     const ratio = cuadro.width / cuadro.height;
 
     const size = {
@@ -64,6 +67,7 @@ export function Painting({
 
             <div
                 {...handlers}
+                data-turns
                 // `touch-none`: a finger on the painting turns it, and one on the
                 // wall around it walks along the hall.
                 className="relative size-full cursor-grab touch-none select-none active:cursor-grabbing"

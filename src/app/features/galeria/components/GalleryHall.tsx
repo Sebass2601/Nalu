@@ -1,182 +1,102 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, type LucideIcon, Rotate3dIcon } from "lucide-react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronRightIcon, Rotate3dIcon } from "lucide-react";
+import { Hall, Hint, Stop } from "@/components/hall/Hall";
+import { useHallWalk } from "@/components/hall/useHallWalk";
+import { WelcomeVideo } from "@/components/hall/WelcomeVideo";
 import { cn } from "@/lib/utils";
 import { Painting, type Cuadro } from "./Painting";
 import { PaintingDetails } from "./PaintingDetails";
-import { WelcomeVideo } from "./WelcomeVideo";
-
-// How long the wheel must rest (ms) before it moves the visitor another step.
-const WHEEL_REST_MS = 150;
 
 const HALL = {
-    // `cq` units inside are shares of the hall, which starts below the navbar.
-    containerType: "size",
     // The video is 576x1024 and stands the full height of the hall; a screen
     // narrower than that crops its sides.
     "--video-w": "min(100cqw, 56.25cqh)",
     "--bay-w": "min(100cqw, max(34rem, 82cqh))",
+    // Where the wall ends and the floor begins, in the video and here.
+    "--floor": "71.2%",
 } as CSSProperties;
 
-// The Galería: one long wall walked along sideways, the video first and then the
-// paintings, one stop each.
-//
-// The wall is a plain horizontal scroll with snap points, so fingers, trackpads
-// and arrow keys all work the way they do everywhere else.
+// The Galería: one long wall, the video first and then the paintings, one stop each.
 export function GalleryHall({ cuadros }: { cuadros: Cuadro[] }) {
-    const scrollerRef = useRef<HTMLDivElement>(null);
-    // The stop the visitor is at: 0 is the video, then one per painting.
-    const [current, setCurrent] = useState(0);
+    const walk = useHallWalk();
     const [hasTurned, setHasTurned] = useState(false);
     const last = cuadros.length;
 
-    const stops = () =>
-        Array.from(
-            scrollerRef.current?.querySelectorAll<HTMLElement>("[data-stop]") ?? []
-        );
-
-    const goTo = (index: number) => {
-        const scroller = scrollerRef.current;
-        const stop = stops()[index];
-        if (scroller == null || stop == null) return;
-        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        scroller.scrollTo({
-            left: stop.offsetLeft + stop.offsetWidth / 2 - scroller.clientWidth / 2,
-            behavior: still ? "auto" : "smooth",
-        });
-    };
-
-    const onScroll = () => {
-        const scroller = scrollerRef.current;
-        if (scroller == null) return;
-        const middle = scroller.scrollLeft + scroller.clientWidth / 2;
-        const distances = stops().map(stop =>
-            Math.abs(stop.offsetLeft + stop.offsetWidth / 2 - middle)
-        );
-        setCurrent(distances.indexOf(Math.min(...distances)));
-    };
-
-    // A mouse wheel only turns up and down, and here there is nothing that way,
-    // so each turn of it walks one stop.
-    const step = useRef<(by: 1 | -1) => void>(() => {});
-    useEffect(() => {
-        step.current = by => goTo(current + by);
-    });
-    useEffect(() => {
-        const scroller = scrollerRef.current;
-        if (scroller == null) return;
-        let lastTurn = Number.NEGATIVE_INFINITY;
-
-        const onWheel = (event: WheelEvent) => {
-            // Sideways is already a scroll, and Ctrl is the page zoom.
-            if (event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
-            event.preventDefault();
-            if (event.timeStamp - lastTurn > WHEEL_REST_MS) {
-                step.current(event.deltaY > 0 ? 1 : -1);
-            }
-            lastTurn = event.timeStamp;
-        };
-        // Not `onWheel`: React's is passive, and could not stop the page's own scroll.
-        scroller.addEventListener("wheel", onWheel, { passive: false });
-        return () => scroller.removeEventListener("wheel", onWheel);
-    }, []);
-
     return (
-        <div className="absolute inset-x-0 top-18 bottom-0 overflow-hidden" style={HALL}>
-            <div
-                ref={scrollerRef}
-                onScroll={onScroll}
-                tabIndex={0}
-                role="region"
-                aria-label="Pared de la galería"
-                className="size-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-                <div className="relative flex h-full w-max">
-                    <Wall />
+        <Hall
+            walk={walk}
+            last={last}
+            label="Pared de la galería"
+            style={HALL}
+            arrowClassName="top-[61%]"
+        >
+            <Wall />
 
-                    {/* Bare wall either side, so the first and last stops can
-                        stand in the middle of a wide screen. */}
-                    <div className="relative flex w-[calc((100cqw-var(--video-w))/2)] shrink-0 items-center justify-center">
-                        <Frieze />
-                        <p
-                            aria-hidden
-                            className="hidden -translate-y-[13cqh] text-center text-[#5a3115] uppercase [text-shadow:0_1px_0_rgba(255,226,180,0.45)] lg:block"
-                        >
-                            <span className="block text-2xl tracking-[0.3em]">Galería</span>
-                            <span className="my-1 block text-lg tracking-[0.2em]">de</span>
-                            <span className="block text-6xl font-semibold tracking-[0.08em]">Nalu</span>
-                        </p>
-                    </div>
-
-                    <Stop width="var(--video-w)">
-                        <WelcomeVideo isCurrent={current === 0} />
-                        <Pilaster className="max-sm:hidden" />
-                        {last > 0 && (
-                            <Hint Icon={ChevronRightIcon}>Desliza para ver los cuadros</Hint>
-                        )}
-                    </Stop>
-
-                    {cuadros.map((cuadro, index) => {
-                        const isCurrent = current === index + 1;
-                        return (
-                            <Stop key={cuadro.id} width="var(--bay-w)">
-                                <Pilaster />
-                                <Frieze>Galería de Nalu</Frieze>
-                                <div className="absolute inset-x-0 top-[38.5%] flex justify-center">
-                                    <div className="-translate-y-1/2">
-                                        <Painting
-                                            cuadro={cuadro}
-                                            isCurrent={isCurrent}
-                                            isNear={Math.abs(current - index - 1) <= 2}
-                                            onTurned={() => setHasTurned(true)}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="absolute inset-x-0 top-[77%] flex justify-center">
-                                    <PaintingDetails cuadro={cuadro} isCurrent={isCurrent} />
-                                </div>
-                                {!hasTurned && (
-                                    <Hint Icon={Rotate3dIcon}>Arrastra el cuadro para girarlo</Hint>
-                                )}
-                            </Stop>
-                        );
-                    })}
-
-                    <div
-                        className="relative shrink-0"
-                        style={{
-                            width: `calc((100cqw - var(${last > 0 ? "--bay-w" : "--video-w"})) / 2)`,
-                        }}
-                    >
-                        <Pilaster />
-                        <Frieze />
-                    </div>
-                </div>
+            {/* Bare wall either side, so the first and last stops can
+                stand in the middle of a wide screen. */}
+            <div className="relative flex w-[calc((100cqw-var(--video-w))/2)] shrink-0 items-center justify-center">
+                <Frieze />
+                <p
+                    aria-hidden
+                    className="hidden -translate-y-[13cqh] text-center text-[#5a3115] uppercase [text-shadow:0_1px_0_rgba(255,226,180,0.45)] lg:block"
+                >
+                    <span className="block text-2xl tracking-[0.3em]">Galería</span>
+                    <span className="my-1 block text-lg tracking-[0.2em]">de</span>
+                    <span className="block text-6xl font-semibold tracking-[0.08em]">Nalu</span>
+                </p>
             </div>
 
-            {/* The floor falls into shade at the screen's foot, where the small
-                print is written in white. */}
-            <span
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-[#1c0c03]/85 to-transparent"
-            />
-            <Arrow to="previous" hidden={current === 0} onPress={() => goTo(current - 1)} />
-            <Arrow to="next" hidden={current >= last} onPress={() => goTo(current + 1)} />
-        </div>
-    );
-}
+            <Stop width="var(--video-w)">
+                <WelcomeVideo
+                    video="/gallery/video_1.mp4"
+                    still="/gallery/video_1.webp"
+                    label="Un cuadro de la galería da la bienvenida"
+                    isCurrent={walk.at === 0}
+                />
+                <Pilaster className="max-sm:hidden" />
+                {last > 0 && (
+                    <Hint Icon={ChevronRightIcon}>Desliza para ver los cuadros</Hint>
+                )}
+            </Stop>
 
-// A place to stand: whatever hangs there comes to rest in the middle of the screen.
-function Stop({ width, children }: { width: string; children: ReactNode }) {
-    return (
-        <section
-            data-stop
-            className="relative h-full shrink-0 snap-center snap-always"
-            style={{ width }}
-        >
-            {children}
-        </section>
+            {cuadros.map((cuadro, index) => {
+                const isCurrent = walk.at === index + 1;
+                return (
+                    <Stop key={cuadro.id} width="var(--bay-w)">
+                        <Pilaster />
+                        <Frieze>Galería de Nalu</Frieze>
+                        <div className="absolute inset-x-0 top-[38.5%] flex justify-center">
+                            <div className="-translate-y-1/2">
+                                <Painting
+                                    cuadro={cuadro}
+                                    isCurrent={isCurrent}
+                                    isNear={Math.abs(walk.at - index - 1) <= 2}
+                                    onTurned={() => setHasTurned(true)}
+                                />
+                            </div>
+                        </div>
+                        <div className="absolute inset-x-0 top-[77%] flex justify-center">
+                            <PaintingDetails cuadro={cuadro} isCurrent={isCurrent} />
+                        </div>
+                        {!hasTurned && (
+                            <Hint Icon={Rotate3dIcon}>Arrastra el cuadro para girarlo</Hint>
+                        )}
+                    </Stop>
+                );
+            })}
+
+            <div
+                className="relative shrink-0"
+                style={{
+                    width: `calc((100cqw - var(${last > 0 ? "--bay-w" : "--video-w"})) / 2)`,
+                }}
+            >
+                <Pilaster />
+                <Frieze />
+            </div>
+        </Hall>
     );
 }
 
@@ -232,56 +152,10 @@ function Frieze({ children }: { children?: ReactNode }) {
             aria-hidden
             className="pointer-events-none absolute inset-x-0 top-0 flex h-[9%] items-center justify-center overflow-hidden border-b-2 border-[#5d351a] bg-[linear-gradient(180deg,#6d4023,#a06d46_20%,#b98560_24%,#a5714a_80%,#e0b28c_90%,#8a5a38)] shadow-[0_6px_12px_rgba(50,22,6,0.4)]"
         >
-            <span className="text-[clamp(0.7rem,2.4cqh,1.25rem)] font-semibold tracking-[0.3em] text-[#4a2510] uppercase [text-shadow:0_1px_0_rgba(255,226,180,0.45)]">
+            {/* On a phone the way back to the castle hangs over it. */}
+            <span className="max-sm:hidden text-[clamp(0.7rem,2.4cqh,1.25rem)] font-semibold tracking-[0.3em] text-[#4a2510] uppercase [text-shadow:0_1px_0_rgba(255,226,180,0.45)]">
                 {children}
             </span>
         </div>
-    );
-}
-
-// What can be done here, written over the floor. A phone held sideways has no
-// floor to spare for it.
-function Hint({ Icon, children }: { Icon: LucideIcon; children: ReactNode }) {
-    return (
-        <p className="pointer-events-none absolute inset-x-0 top-[87%] flex justify-center [@media(max-height:500px)]:hidden">
-            <span className="flex items-center gap-1.5 rounded-full bg-[#0a1628]/75 px-3 py-1 font-sans text-xs tracking-normal text-ink">
-                <Icon aria-hidden className="size-4 text-gold" />
-                {children}
-            </span>
-        </p>
-    );
-}
-
-// The same arrows the castle's rooms are walked with.
-function Arrow({
-    to,
-    hidden,
-    onPress,
-}: {
-    to: "previous" | "next";
-    hidden: boolean;
-    onPress: () => void;
-}) {
-    const next = to === "next";
-    const Icon = next ? ChevronRightIcon : ChevronLeftIcon;
-
-    return (
-        <button
-            type="button"
-            aria-label={next ? "Siguiente" : "Anterior"}
-            aria-hidden={hidden}
-            tabIndex={hidden ? -1 : 0}
-            onClick={onPress}
-            className={cn(
-                "absolute top-[61%] z-30 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full",
-                "border border-gold/50 bg-[#0a1628]/80 text-gold shadow-lg shadow-black/40 backdrop-blur-sm",
-                "transition-opacity duration-300 hover:border-gold hover:text-gold-bright focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none",
-                // Held sideways, the corner buttons take that edge to the top.
-                next ? "right-3 [@media(max-height:500px)]:right-24" : "left-3",
-                hidden && "pointer-events-none opacity-0"
-            )}
-        >
-            <Icon aria-hidden className="size-7" />
-        </button>
     );
 }

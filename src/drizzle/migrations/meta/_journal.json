@@ -197,6 +197,20 @@
       "when": 1798315296984,
       "tag": "0027_first_terrax",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798318267377,
+      "tag": "0028_large_professor_monster",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798320783420,
+      "tag": "0029_abnormal_silver_fox",
+      "breakpoints": true
     }
   ]
 }

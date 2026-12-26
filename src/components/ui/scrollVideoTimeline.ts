@@ -80,8 +80,12 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 // Eases in and out, so a fade has no visible start or stop.
 const smoothstep = (x: number) => x * x * (3 - 2 * x);
 
-/** Eases from 0 to 1 as `playhead` passes from `at` to `at + span`. */
+/**
+ * Eases from 0 to 1 as `playhead` passes from `at` to `at + span`. An `at` of 0 (or
+ * less) means there from the first frame, with no fade in.
+ */
 export function revealAmount(playhead: number, at: number, span: number) {
+    if (at <= 0) return 1;
     if (span <= 0) return playhead >= at ? 1 : 0;
     return smoothstep(clamp01((playhead - at) / span));
 }

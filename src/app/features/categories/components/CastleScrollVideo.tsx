@@ -34,10 +34,10 @@ const ROOMS = [
     { video: "/castle-videos/video-8.mp4", categoryId: "b6bb2614-39e4-43cc-9796-4e3602805e6f", button: { x: 0.5, y: 0.8 } },
 ];
 
-// Where each room's title sits in its frame, and how far through the room's video
-// the title and button appear.
+// Where each room's title sits in its frame. The title and button are there from
+// the first frame of the room's video.
 const TITLE_AT = { x: 0.5, y: 0.2 };
-const REVEAL_AT = 0.25;
+const REVEAL_AT = 0;
 
 export async function CastleScrollVideo() {
     const categories = new Map(
