@@ -36,17 +36,28 @@ function isCurrent(pathname: string, href: string) {
 // Renders a <button> when given no `href`, which is what lets the sign-out form
 // carry the same plaque as the links either side of it without a second
 // component that would have to be kept in step by hand.
+//
+// Without an `icon` it is a word alone, shown at every width: the consumer bar's
+// doorways are written out rather than drawn. `alsoCurrentOn` lists other
+// sections it stands for, so "Cursos" stays lit on the catalogue it leads into.
 export function NavItem({
     href,
     icon,
     label,
+    alsoCurrentOn = [],
 }: {
     href?: string
-    icon: ReactNode
+    icon?: ReactNode
     label: string
+    alsoCurrentOn?: string[]
 }) {
     const pathname = usePathname()
-    const current = href != null && isCurrent(pathname, href)
+    const current =
+        href != null && [href, ...alsoCurrentOn].some(section => isCurrent(pathname, section))
+
+    // A word alone is too narrow on a phone for the plaque to close around it,
+    // so there the plaque is left out and the current word is underlined instead.
+    const plaque = icon ? "" : "max-sm:hidden"
 
     const body = (
         <>
@@ -60,6 +71,7 @@ export function NavItem({
             <span
                 aria-hidden
                 className={cn(
+                    plaque,
                     "pointer-events-none absolute inset-0 transition-colors duration-300",
                     current
                         ? "bg-[#0a1628]/85 backdrop-blur-md"
@@ -72,7 +84,7 @@ export function NavItem({
                 face so it cannot slide out past the bevelled corners. */}
             <span
                 aria-hidden
-                className="pointer-events-none absolute inset-0 overflow-hidden"
+                className={cn(plaque, "pointer-events-none absolute inset-0 overflow-hidden")}
                 style={{ clipPath: FACE }}
             >
                 <span className="absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-white/10 blur-md transition-transform duration-700 ease-out group-hover:translate-x-[400%]" />
@@ -82,6 +94,7 @@ export function NavItem({
             <span
                 aria-hidden
                 className={cn(
+                    plaque,
                     "pointer-events-none absolute inset-0 bg-gold transition-opacity duration-200",
                     current ? "opacity-100" : "opacity-0 group-hover:opacity-70"
                 )}
@@ -90,19 +103,26 @@ export function NavItem({
             {current && (
                 <span
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 bg-gold opacity-40"
+                    className={cn(plaque, "pointer-events-none absolute inset-0 bg-gold opacity-40")}
                     style={{ clipPath: HAIRLINE }}
                 />
             )}
 
             <span className="relative flex flex-col items-center justify-center">
                 {icon}
-                {/* The label is the first thing to go on a phone: six of these
-                    have to share the width, and the icon already carries the
-                    meaning at that size. */}
-                <span className="mt-1 hidden text-xs tracking-widest sm:block">
-                    {label}
-                </span>
+                {/* Beside an icon, the label is the first thing to go on a
+                    phone: six of these have to share the width, and the icon
+                    already carries the meaning at that size. On its own it is
+                    the whole item, so it stays, a step smaller on a phone. */}
+                {icon ? (
+                    <span className="mt-1 hidden text-xs tracking-widest sm:block">
+                        {label}
+                    </span>
+                ) : (
+                    <span className="text-[11px] tracking-normal whitespace-nowrap uppercase sm:text-sm sm:tracking-widest">
+                        {label}
+                    </span>
+                )}
             </span>
 
             {/* Only on the current item, at every width now that the tile is
@@ -117,8 +137,14 @@ export function NavItem({
                 and at this size the tip reads as pinned to the rule. */}
             {current && (
                 <>
-                    <Diamond className="top-0 -translate-y-1/2" />
-                    <Diamond className="bottom-0 translate-y-1/2" />
+                    <Diamond className={cn(plaque, "top-0 -translate-y-1/2")} />
+                    <Diamond className={cn(plaque, "bottom-0 translate-y-1/2")} />
+                    {!icon && (
+                        <span
+                            aria-hidden
+                            className="absolute inset-x-0.5 bottom-3.5 h-0.5 rounded-full bg-gold sm:hidden"
+                        />
+                    )}
                 </>
             )}
         </>
@@ -137,7 +163,10 @@ export function NavItem({
         // 4px rather than 6 since the castle joined the row: an admin now
         // carries five tiles, and at 6px they needed 236px of the 216px a
         // 360px phone leaves between the logo and the avatar.
-        "group relative inline-flex h-16 items-center justify-center px-1 select-none",
+        "group relative inline-flex h-16 items-center justify-center select-none",
+        // A word needs less room either side than an icon: on a phone the three
+        // of them share the 164px between the logo and "Iniciar sesión".
+        icon ? "px-1" : "px-0.5",
         "text-gold transition-[color,transform] duration-200 ease-out",
         // `hover:active:` so a phone tap changes nothing — a bare `active:`
         // translate made iOS Safari drop clip-path'd layers mid-press.

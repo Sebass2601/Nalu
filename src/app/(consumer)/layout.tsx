@@ -1,7 +1,6 @@
 import { ReactNode, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { CastleIcon } from "lucide-react";
 import { Cinzel } from "next/font/google";
 import { getCurrentUser } from "@/app/features/users/actions/currentUser";
 import { NavBarFrame } from "@/components/ui/NavBarFrame";
@@ -70,9 +69,9 @@ function NavbarShell() {
     return <NavBarFrame />;
 }
 
-// The logo, and the row of plaques. On a phone the row is pushed clear of the
-// logo and the labels drop away, leaving the icons enough width to breathe;
-// from `sm` up the labels return and the row centres in the bar proper.
+// The logo, and the row of doorways: words rather than icons, with a gold rule
+// between each so they read as separate buttons. On a phone the row is pushed
+// clear of the logo; from `sm` up it centres in the bar proper.
 async function Navbar() {
     // The database user, not the session. `UserMenu` needs a picture that
     // reflects the last upload rather than the one baked into the JWT at
@@ -160,73 +159,48 @@ async function Navbar() {
                     entirely; the bar is wide enough that the row and the pill
                     cannot reach each other.
 
-                    Both cases are sized down to 360px, where the nudge spends
-                    the signed-out row's right-hand slack down to 12px — clear,
-                    and the tightest point on the scale. Below that it closes on
+                    Both cases are sized down to 360px. Below that it closes on
                     the two corners, which is the same floor the admin bar
-                    documents and for the same reason. */}
+                    documents and for the same reason.
+
+                    Since the doorways became words, the signed-out phone row
+                    is `pl-18 pr-27`: the corridor's exact middle, without the
+                    10px nudge, because the three words fill the 164px corridor
+                    at 360px almost edge to edge and there is no slack left to
+                    spend on it. */}
                 <div
                     className={`mx-auto flex items-center lg:gap-4 ${
                         user == null
-                            ? "gap-0 pr-22 pl-18 sm:gap-2 sm:pr-10 sm:pl-0 lg:pr-0"
+                            ? "gap-0 pr-27 pl-18 sm:gap-2 sm:pr-10 sm:pl-0 lg:pr-0"
                             : "gap-0.5 pr-16 pl-20 sm:gap-2 sm:pr-0 sm:pl-0"
                     }`}
                 >
-                    <NavItem
-                        href="/"
-                        label="Inicio"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m4 12 8-8 8 8M6 10.5V19a1 1 0 0 0 1 1h3v-3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3h3a1 1 0 0 0 1-1v-8.5"/></svg>
-                        }
-                    />
-                    {/* The castle, which stopped being the root when the salon
-                        took `/` and would otherwise be reachable only through
-                        the arch. Called "Explorar" rather than "Cursos" because
-                        it sits next to "Mis Cursos": one is the catalogue and
-                        the other is what you already own, and two plaques a word
-                        apart would make a visitor stop and read. */}
-                    <NavItem
-                        href="/fetch-courses"
-                        label="Explorar"
-                        icon={<CastleIcon className="size-8" aria-hidden />}
-                    />
-                    {/* Visitors see the same doorways a member does. Both pages
-                        behind these two greet a signed-out visitor with their own
-                        panel, so neither needs a session to be worth opening. */}
-                    <NavItem
-                        href="/courses"
-                        label="Mis Cursos"
-                        icon={
-                            <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 19V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v13H7a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h12M9 3v14m7 0v4"/></svg>
-                        }
-                    />
-                    {/* Suscripción had its plaque here, between Mis Cursos and
-                        Admin, linking to /subscription for a member and
-                        /subscribe for a visitor — the one exception in the row,
-                        since /subscription manages a plan you already hold and
-                        sends a sessionless visitor to /login.
+                    {/* The castle, which is the home page: the way to every
+                        course, so it stays lit on the catalogue and category
+                        pages it leads into. */}
+                    <NavItem href="/" label="Cursos" alsoCurrentOn={["/products", "/categories"]} />
+                    <NavDivider />
+                    {/* Visitors see the same doorways a member does. The page
+                        behind this one greets a signed-out visitor with its own
+                        panel, so it needs no session to be worth opening. */}
+                    <NavItem href="/courses" label="Mis Cursos" />
+                    <NavDivider />
+                    {/* The salon, with the rest of the school: announcements,
+                        about us, the free lessons. */}
+                    <NavItem href="/mas" label="Más" />
+                    {/* Suscripción had its plaque here, linking to /subscription
+                        for a member and /subscribe for a visitor. The doorway is
+                        gone because subscriptions are switched off, not because
+                        they were removed: /subscribe, /subscription and
+                        /subscription-management still work if you type them.
 
-                        The doorway is gone because subscriptions are switched
-                        off, not because they were removed: /subscribe,
-                        /subscription and /subscription-management are all still
-                        here and still work if you type them. This takes the
-                        invitation off the bar so nobody is walked into a
-                        product that cannot be bought. Putting it back is
-                        restoring this one element — nothing downstream of it
-                        was touched. */}
-                    {/* Compras is no longer a doorway of its own. A receipt log
-                        is something you go looking for once in a while, not a
-                        section of the site you move between, so it now lives
-                        under the avatar with the rest of the account screens —
-                        which is also what buys the bar the width for them. */}
+                        Compras is no longer a doorway of its own either; it
+                        lives under the avatar with the other account screens. */}
                     {user?.role === "admin" && (
-                        <NavItem
-                            href="/admin"
-                            label="Admin"
-                            icon={
-                                <svg className="size-8" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm0 4c-1.7 0-3 1-3 2.2 0 .4.3.8.7.8h4.6c.4 0 .7-.4.7-.8 0-1.2-1.3-2.2-3-2.2Z"/></svg>
-                            }
-                        />
+                        <>
+                            <NavDivider />
+                            <NavItem href="/admin" label="Admin" />
+                        </>
                     )}
                 </div>
 
@@ -250,4 +224,10 @@ async function Navbar() {
             </div>
         </NavBarFrame>
     );
+}
+
+// The rule between two doorways: a gold hairline fading out at both ends, so the
+// words read as separate buttons without a box drawn around each.
+function NavDivider() {
+    return <span aria-hidden className="mx-0.5 h-7 w-px shrink-0 bg-linear-to-b from-transparent via-gold/60 to-transparent sm:mx-0" />;
 }

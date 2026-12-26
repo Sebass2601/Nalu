@@ -62,7 +62,7 @@ export default function CategoryPage({
 
                 The pill nav below is sideways movement — between categories,
                 or out to the whole catalogue — and never back up. */}
-            <BackLink href="/fetch-courses" className="mb-8">
+            <BackLink href="/" className="mb-8">
                 Volver al castillo
             </BackLink>
 

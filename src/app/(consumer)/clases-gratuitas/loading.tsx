@@ -23,7 +23,7 @@ export default function LoadingFreeClasses() {
                     page turns out to hold, so there is no reason to make
                     somebody wait for it — and a way out is the one thing worth
                     having while everything else is still arriving. */}
-                <BackLink href="/" className="mb-8">
+                <BackLink href="/mas" className="mb-8">
                     Volver al salón
                 </BackLink>
 

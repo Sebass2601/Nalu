@@ -58,7 +58,7 @@ const HINT_SEEN = "nalu:parallax-pan-hint-seen";
 // One scene: two layers of artwork the camera moves over at different rates,
 // and the doorways drawn on top of the nearer one. Which painting and which
 // doorways are the caller's to say, so the same interaction serves the salon at
-// `/` and the castle at `/fetch-courses`.
+// /mas and the castle at `/`.
 export default function MultiLayerParallax({
     background,
     foreground,

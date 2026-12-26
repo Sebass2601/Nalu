@@ -1,89 +1,131 @@
 import MultiLayerParallax from "@/components/ui/MultiLayerParallax";
-import { SalonHeading } from "@/components/ui/SalonHeading";
-import { type Entrance } from "@/components/ui/parallaxEntrances";
-import { FREE_COURSE_TITLE } from "@/app/features/courses/lib/freeCourseNames";
+import { HOTSPOTS, type Entrance } from "@/components/ui/parallaxEntrances";
+import { CastleWelcomePopup } from "@/app/features/categories/components/CastleWelcomePopup";
+import { CastleScrollVideo } from "@/app/features/categories/components/CastleScrollVideo";
+import { PhoneOrDesktop } from "@/components/ui/PhoneOrDesktop";
 import { Cinzel } from "next/font/google";
+import { cacheTag } from "next/cache";
+import { db } from "@/drizzle/db";
+import { CategoryTable } from "@/drizzle/schema";
+import { getCategoryGlobalTag } from "@/app/features/categories/db/cache/categories";
+import { asc } from "drizzle-orm";
 import { pageMetadata } from "@/lib/pageMetadata";
 
 const cinzel = Cinzel({ subsets: ["latin"] });
 
-// El Salón del Conocimiento: the page everyone arrives on. A study looking out
-// through an arch, and what lies through the arch is the castle valley — so the
-// arch is the way in, and the only thing here you can press.
+// The castle: the page everyone arrives on, and where a visitor picks what to
+// look at, one plaque per category. It lived at /fetch-courses while the salon
+// held `/`; the two swapped, so the salon is now /mas (the navbar's "Más") and
+// the old address redirects here. The central entrance below leads to the salon.
 //
-// This page asks the database nothing, which is the point of putting it in front
-// of everything else. It is not fully static all the same — the navbar in the
-// consumer layout awaits the session, so the route is partially prerendered:
-// artwork in the static shell, the bar streamed in after. What it does not do is
-// wait on categories the way the castle behind it does.
-// One doorway per object on the table, each sitting on the thing that names it.
-// The arch itself now carries the lettering instead, which is why the way into
-// the courses moved down onto the open book.
+// Two versions of it. Computers, tablets and phones held sideways get the
+// painting to pan across; a phone held upright gets the castle as videos that
+// play as the page scrolls, one room per category (see CastleScrollVideo).
 //
-// That way in now opens the catalogue at /products directly rather than the
-// castle: a visitor who has said they want to see the courses is shown the
-// courses, not a second picture to pick through first. The castle is still a
-// click away from the navbar.
-//
-// Sobre Nosotros now opens onto the room it names. It used to lead back here for
-// want of a page — a plaque that goes nowhere at all is one a visitor presses
-// twice before deciding the site is broken — and that stand-in is what
-// /sobre-nosotros replaces.
-const ENTRANCES: Entrance[] = [
-  // The armillary globe, far left. Set a little right of its centre so the
-  // plaque clears the edge of the painting: at this scale it is half a plaque
-  // wide from the left border, and the artwork's own edge is the screen's on a
-  // desktop.
-  { id: "anuncios", label: "Anuncios", href: "/announcements", x: 0.078, y: 0.529 },
-  // The pair of closed books, on their spines.
-  { id: "sobre-nosotros", label: "Sobre Nosotros", href: "/sobre-nosotros", x: 0.262, y: 0.588 },
-  // The gutter of the open book, where the two pages meet. Featured: it is the
-  // one doorway on the page that leads to something for sale, so its gold edge
-  // glows and a glint crosses it, where the other three stand still.
-  { id: "cursos", label: "Explorar los Cursos", href: "/products", x: 0.502, y: 0.592, featured: true },
-  // The crystal cluster. The label is imported rather than written here, so the
-  // plaque and the page it opens can never come to disagree about what this
-  // thing is called.
-  //
-  // It used to read "Lecciones semanales gratis" — the longest label on the page,
-  // which is why the plaque sits left of the crystal's centre rather than on it.
-  // The shorter title has room to spare, so the nudge is now only holding it off
-  // the lantern behind the crystal.
-  { id: "lecciones", label: FREE_COURSE_TITLE, href: "/clases-gratuitas", x: 0.845, y: 0.591 },
-];
+// Doorways that are not categories at all: their wording and destination are
+// fixed here, and the category assignment skips straight past them.
+const FIXED_ENTRANCES: Record<string, { label: string; href: string }> = {
+  // The great central entrance leads to the salon at /mas rather than to a
+  // category.
+  "4": { label: "Gran Salón del Conocimiento", href: "/mas" },
+};
 
-// Where the lettering hangs in the arch. Centred on the opening, which spans
-// x 0.238 to 0.759.
-//
-// 0.32 is the highest this can sit while still clearing the navbar on the
-// layouts that matter, measured with the camera at rest — which is the state the
-// page opens in, and the one the clearance is owed to. Panning may still carry
-// it behind the bar, and on an ultrawide-but-short window or a phone held
-// sideways it does so immediately; that is the trade for lettering this size.
-//
-// Clearance at rest, block top against the 96px bar: 165px at 1440x900, 128px at
-// 1536x864, 160px at 1920x1080, 171px on a portrait phone, 213px at 2560x1440.
-const INSCRIPTION_AT = { x: 0.5, y: 0.32 };
+// The site's own title, as the home page; the description says what is here.
+export const metadata = pageMetadata({
+  path: "/",
+  description:
+    "Recorre el castillo del Reino de Nalu: cada portal es un área de estudio holístico, de la numerología y el tarot a la magia draconiana y la realidad cuántica.",
+});
 
-// A shade under the castle's 0.86. Four plaques share this scene where Phase 1
-// had one, and the lettering above them is what the eye should reach first.
-const SALON_BUTTON_SCALE = 0.82;
+export default async function Home() {
+  const categories = await getCategories();
 
-// The site's own title and description, as the root layout's defaults already
-// give it — what this adds is the address. See `pageMetadata` for why every
-// public page has to name its own.
-export const metadata = pageMetadata({ path: "/" });
-
-export default function Home() {
   return (
     <main className={cinzel.className}>
-      <MultiLayerParallax
-        background="/parallax/layer_1_salon.webp"
-        foreground="/parallax/layer_2_salon.webp"
-        entrances={ENTRANCES}
-        buttonScale={SALON_BUTTON_SCALE}
-        inscription={{ node: <SalonHeading />, ...INSCRIPTION_AT }}
+      <PhoneOrDesktop
+        phone={<CastleScrollVideo />}
+        desktop={
+          <>
+            <MultiLayerParallax
+              background="/parallax/layer_1.webp"
+              foreground="/parallax/layer_2.webp"
+              entrances={assignEntrances(categories)}
+            />
+            {/* Tells a first-time visitor what the plaques are — a castle
+                covered in signs gives no hint that each one is a category.
+                Once per visit, after the artwork has loaded. */}
+            <CastleWelcomePopup />
+          </>
+        }
       />
     </main>
   );
+}
+
+async function getCategories() {
+  "use cache";
+  cacheTag(getCategoryGlobalTag());
+
+  return db
+    .select({
+      id: CategoryTable.id,
+      name: CategoryTable.name,
+      description: CategoryTable.description,
+      doorway: CategoryTable.doorway,
+    })
+    .from(CategoryTable)
+    .orderBy(asc(CategoryTable.name));
+}
+
+type Category = {
+  id: string;
+  name: string;
+  description: string | null;
+  doorway: string | null;
+};
+
+// Turns the categories into the plaques the castle draws. Each one goes to the
+// doorway stored on it, and a category without a doorway is simply not drawn —
+// it stays reachable from /products and the category nav.
+//
+// Nothing here depends on how many categories there are or on the order they
+// arrive in, which is the point: a category's plaque only ever moves when an
+// admin changes its doorway. Adding, renaming or deleting a category leaves
+// every other plaque exactly where it was.
+//
+// A doorway pointing at nothing is left as plain artwork, and a category
+// pointing at a doorway the artwork no longer has is dropped rather than drawn
+// off-screen.
+function assignEntrances(categories: Category[]): Entrance[] {
+  const byDoorway = new Map(
+    categories.flatMap((category) =>
+      category.doorway == null ? [] : [[category.doorway, category] as const]
+    )
+  );
+
+  // Each doorway carries its own place in the artwork, because the parallax
+  // draws two different paintings now and keeps no table of its own.
+  return HOTSPOTS.flatMap(({ id, x, y }) => {
+    // A fixed doorway keeps its own wording and is never handed to a category.
+    const fixed = FIXED_ENTRANCES[id];
+    if (fixed) return [{ id, x, y, ...fixed }];
+
+    const category = byDoorway.get(id);
+    if (!category) return [];
+
+    return [
+      {
+        id,
+        x,
+        y,
+        label: category.name,
+        href: `/categories/${category.id}`,
+        // Trimmed, so a description that is nothing but spaces counts as no
+        // description and the plaque is drawn plain. The fixed doorways above
+        // never reach this line, which is what keeps the caption bar to
+        // categories alone.
+        caption: category.description?.trim() || undefined,
+      },
+    ];
+  });
 }

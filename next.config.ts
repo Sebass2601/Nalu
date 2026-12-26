@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   reactCompiler: true,
   cacheComponents: true,
+  // The castle moved from /fetch-courses to the home page. Permanent, so saved
+  // links and search results follow it.
+  async redirects() {
+    return [{ source: "/fetch-courses", destination: "/", permanent: true }];
+  },
   images: {
     remotePatterns: [
       {

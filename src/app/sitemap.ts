@@ -37,9 +37,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     return [
         // The doorways a visitor can arrive at without an account.
-        // Priorities are relative, not absolute — they say the salon matters
-        // more than a category page, nothing more, and Google treats them as a
-        // hint at most.
+        // Priorities are relative, not absolute — they say the castle (the
+        // home page) matters more than a category page, nothing more, and
+        // Google treats them as a hint at most.
         {
             url: BASE_URL,
             lastModified: new Date(),
@@ -47,10 +47,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             priority: 1,
         },
         {
-            url: `${BASE_URL}/fetch-courses`,
+            url: `${BASE_URL}/mas`,
             lastModified: new Date(),
             changeFrequency: "weekly",
-            priority: 0.9,
+            priority: 0.8,
         },
         {
             url: `${BASE_URL}/products`,

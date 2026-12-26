@@ -72,7 +72,7 @@ export function BackLink({
 export function BackToCastleLink() {
     return (
         <BackLink
-            href="/fetch-courses"
+            href="/"
             className="absolute top-6 left-6 sm:top-8 sm:left-8"
         >
             Volver al castillo

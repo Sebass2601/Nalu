@@ -40,7 +40,7 @@ export default function TermsPage() {
             <CarvedBackdrop />
 
             <div className="mx-auto w-full max-w-3xl px-4 pt-32 pb-24">
-                <BackLink href="/" className="mb-8">
+                <BackLink href="/mas" className="mb-8">
                     Volver al salón
                 </BackLink>
 

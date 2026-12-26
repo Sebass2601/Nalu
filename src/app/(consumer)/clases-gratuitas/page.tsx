@@ -46,7 +46,7 @@ export default function FreeClassesPage() {
                     /clases-gratuitas stopped being a reader with a frame around it —
                     a gallery has no menu to hang it off, so the page carries it
                     itself. */}
-                <BackLink href="/" className="mb-8">
+                <BackLink href="/mas" className="mb-8">
                     Volver al salón
                 </BackLink>
 

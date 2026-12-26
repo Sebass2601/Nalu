@@ -143,7 +143,7 @@ export default function AboutPage() {
                 clears the fixed 96px bar. Back to the salon, not the castle:
                 the closed books this page hangs off are on the salon table. */}
             <div className="mx-auto w-full max-w-5xl px-4 pt-32">
-                <BackLink href="/">Volver al salón</BackLink>
+                <BackLink href="/mas">Volver al salón</BackLink>
             </div>
 
             <Opening />
