@@ -43,8 +43,8 @@ export function Painting({
     const ratio = cuadro.width / cuadro.height;
 
     const size = {
-        "--frame": "clamp(1.25rem, 10cqmin, 4.5rem)",
-        "--art-w": `min(min(78cqw, 40rem) - 2 * var(--frame), (50cqh - 2 * var(--frame)) * ${ratio})`,
+        "--frame": "clamp(0.875rem, 5.5cqmin, 2.5rem)",
+        "--art-w": `min(min(74cqw, 38rem) - 2 * var(--frame), (46cqh - 2 * var(--frame)) * ${ratio})`,
         "--painting-w": "calc(var(--art-w) + 2 * var(--frame))",
         "--painting-h": `calc(var(--art-w) / ${ratio} + 2 * var(--frame))`,
         width: "var(--painting-w)",
@@ -127,7 +127,7 @@ function Back({ title, owner }: { title: string; owner: string }) {
     return (
         <div
             aria-hidden
-            className="absolute inset-0 grid place-items-center bg-[linear-gradient(100deg,#5a2f16,#74411f_30%,#613418_55%,#6c3b1c)] backface-hidden"
+            className="absolute inset-0 grid place-items-center bg-[linear-gradient(100deg,#4a2817,#5e351e_30%,#4e2b18_55%,#57311b)] backface-hidden"
             style={{ transform: `${lift(0)} rotateY(180deg)` }}
         >
             <span
@@ -141,7 +141,7 @@ function Back({ title, owner }: { title: string; owner: string }) {
                     {title}
                 </span>
                 <span className="mt-1 line-clamp-2 border-t border-[#3a2410]/25 pt-1 font-sans text-xs leading-tight tracking-normal wrap-break-word">
-                    Dueño: {owner}
+                    Autor: {owner}
                 </span>
             </span>
         </div>

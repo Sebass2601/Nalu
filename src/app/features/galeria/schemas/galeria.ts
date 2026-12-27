@@ -3,7 +3,7 @@ import { GaleriaStatusEnum } from "@/drizzle/schema";
 
 export const galeriaSchema = z.object({
     title: z.string().trim().min(1, "Escribe el título."),
-    owner: z.string().trim().min(1, "Escribe quién es el dueño."),
+    owner: z.string().trim().min(1, "Escribe quién es el autor."),
     description: z
         .string()
         .trim()

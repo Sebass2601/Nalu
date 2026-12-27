@@ -120,7 +120,7 @@ export function GaleriaForm({
                             <FormItem>
                                 <FormLabel>
                                     <RequiredLabelIcon />
-                                    Dueño
+                                    Autor
                                 </FormLabel>
                                 <FormControl>
                                     <Input {...field} />

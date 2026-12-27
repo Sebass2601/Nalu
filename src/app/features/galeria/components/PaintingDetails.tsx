@@ -23,7 +23,7 @@ const FACE = bevelFace(CUT);
 const RULE = bevelOutline({ cut: CUT, inset: 0, width: 2 });
 const HAIRLINE = bevelOutline({ cut: CUT, inset: 7, width: 1 });
 
-// The button under a painting, and the panel it opens: title, owner and what
+// The button under a painting, and the panel it opens: title, author and what
 // there is to say about it.
 export function PaintingDetails({
     cuadro,
@@ -75,7 +75,7 @@ export function PaintingDetails({
                                 {cuadro.title}
                             </DialogTitle>
                             <p className="mt-3 text-center font-sans text-base tracking-normal wrap-break-word text-ink-meta">
-                                Dueño: <span className="text-ink-bright">{cuadro.owner}</span>
+                                Autor: <span className="text-ink-bright">{cuadro.owner}</span>
                             </p>
                             {cuadro.description && (
                                 <>

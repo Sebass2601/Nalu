@@ -3,7 +3,7 @@ import { FRAME_CORNER, FRAME_PROFILE } from "../lib/frameProfile";
 
 // Pixels of public/gallery/frame.webp that make up each corner, as
 // scripts/renderGalleryFrame.mjs reports them.
-const CORNER_PX = 288;
+const CORNER_PX = 144;
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 type Side = (typeof SIDES)[number];
@@ -14,7 +14,7 @@ const width = (n: number) => `calc(var(--frame) * ${n.toFixed(4)})`;
 
 // The frame's wood, standing off the wall in real 3D.
 //
-// Its curve is made of flat strips, one per stretch of the profile on each side,
+// Its shape is made of flat strips, one per stretch of the profile on each side,
 // each folded to its own slope and cut slantwise at the ends so they meet in a
 // mitre at the corners, the way a joiner makes one. All of them carry the same
 // picture of the whole frame, each showing its own part of it.
@@ -25,7 +25,7 @@ export function Moulding() {
                 wood and not the bright wall. */}
             <span
                 aria-hidden
-                className="pointer-events-none absolute inset-px bg-[#24110a] backface-hidden"
+                className="pointer-events-none absolute inset-px bg-[#1c0e07] backface-hidden"
                 style={{ transform: lift(0.1) }}
             />
             {SIDES.map(side => (
@@ -46,7 +46,7 @@ export function lift(height: number) {
 }
 
 // The painting turns about the middle of its thickness.
-const TURNING_POINT = 0.3;
+const TURNING_POINT = 0.35;
 
 // Folds a flat face about the edge it is hinged on. A positive `angle` raises its
 // far side towards the room.
@@ -116,10 +116,10 @@ function Strip({ side, index }: { side: Side; index: number }) {
 }
 
 const EDGE_WOOD: Record<Side, string> = {
-    top: "#7a4322",
-    right: "#4a2512",
-    bottom: "#2c140a",
-    left: "#5a2e16",
+    top: "#5a3019",
+    right: "#371b0e",
+    bottom: "#210f07",
+    left: "#432211",
 };
 
 // The side of the frame, from the wall up to where the moulding begins.
