@@ -15,6 +15,9 @@
 //   no audio      a scrubbed video is silent; the track is dead weight.
 //   +faststart    index at the front of the file.
 //   ≤1920px       longest side capped; phones gain nothing beyond it.
+//
+// It also saves the first frame beside the video, as a .webp of the same name: what
+// `ScrollVideo` shows in its place when the video fails or takes too long.
 
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, statSync } from "node:fs";
@@ -37,6 +40,7 @@ function fail(message) {
 const [input, output] = process.argv.slice(2).map(p => p && resolve(p));
 if (!input || !output) fail("Usage: pnpm video:encode-scroll <input> <output.mp4>");
 if (!existsSync(input)) fail(`Not found: ${input}`);
+if (!output.endsWith(".mp4")) fail("Output must be an .mp4 file.");
 if (input === output) fail("Output must be a different file from the input.");
 mkdirSync(dirname(output), { recursive: true });
 
@@ -83,8 +87,18 @@ if (Number(keys.nb_read_frames) < neededKeys) {
     fail(`Only ${keys.nb_read_frames} keyframes in ${all.nb_read_frames} frames; expected at least ${neededKeys}.`);
 }
 
+const still = output.replace(/\.mp4$/, ".webp");
+await execFileAsync("ffmpeg", [
+    "-y", "-v", "error",
+    "-i", output,
+    "-frames:v", "1",
+    "-c:v", "libwebp", "-quality", "80", "-compression_level", "6",
+    still,
+]).catch(e => fail(`Could not save the first frame: ${e.message}`));
+
 const megabytes = statSync(output).size / 1024 ** 2;
 console.log(
     `\n✓ ${output}\n  ${all.width}x${all.height}, ${all.nb_read_frames} frames at ${all.r_frame_rate} fps, ` +
-        `a keyframe every ${KEYFRAME_INTERVAL} (${keys.nb_read_frames} in all), ${megabytes.toFixed(1)} MB\n`,
+        `a keyframe every ${KEYFRAME_INTERVAL} (${keys.nb_read_frames} in all), ${megabytes.toFixed(1)} MB\n` +
+        `✓ ${still}\n`,
 );

@@ -1,5 +1,6 @@
 import { cacheTag } from "next/cache";
 import { inArray } from "drizzle-orm";
+import type { ReactNode } from "react";
 import { ScrollVideo, type ScrollScene } from "@/components/ui/ScrollVideo";
 import CategoryButton from "@/components/ui/CategoryButton";
 import { db } from "@/drizzle/db";
@@ -8,7 +9,8 @@ import { getCategoryGlobalTag } from "../db/cache/categories";
 
 // The castle on a phone: instead of the panning painting, swipes walk through the
 // approach and then one room per category, on a loop. Each room shows its
-// category's description and a "Ver Cursos" button.
+// category's description and a "Ver Cursos" button. The castle itself says what the
+// school is, until the approach starts playing.
 
 // The approach to the castle, before the rooms. Encoded with `pnpm video:encode-scroll`.
 const INTRO_VIDEO = "/castle-videos/video-1.mp4";
@@ -38,6 +40,11 @@ const ROOMS = [
 // the first frame of the room's video.
 const TITLE_AT = { x: 0.5, y: 0.2 };
 const REVEAL_AT = 0;
+// The castle's own words go as high as the navbar lets them, over the sky.
+const WELCOME_AT = { x: 0.5, y: 0 };
+
+// Each video's first frame, saved beside it by `pnpm video:encode-scroll`.
+const stillOf = (video: string) => video.replace(/\.mp4$/, ".webp");
 
 export async function CastleScrollVideo() {
     const categories = new Map(
@@ -45,14 +52,21 @@ export async function CastleScrollVideo() {
     );
 
     const scenes: ScrollScene[] = [
-        { src: INTRO_VIDEO },
+        {
+            src: INTRO_VIDEO,
+            still: stillOf(INTRO_VIDEO),
+            overlays: [
+                { key: "welcome", ...WELCOME_AT, revealAt: REVEAL_AT, leavesOnPlay: true, node: <Welcome /> },
+            ],
+        },
         ...ROOMS.map(room => {
             const category = categories.get(room.categoryId);
             // A category deleted from the admin leaves its room as plain video.
-            if (!category) return { src: room.video };
+            if (!category) return { src: room.video, still: stillOf(room.video) };
             const description = category.description?.trim();
             return {
                 src: room.video,
+                still: stillOf(room.video),
                 overlays: [
                     ...(description
                         ? [{ key: "title", ...TITLE_AT, revealAt: REVEAL_AT, node: <SceneTitle>{description}</SceneTitle> }]
@@ -76,10 +90,44 @@ export async function CastleScrollVideo() {
     return <ScrollVideo scenes={scenes} />;
 }
 
+// What the school is, over the castle. It is the page's main heading, and the only
+// text in sight when the page opens, so it is also what tells a search engine what
+// the page is about: without it, a page of videos looks empty to one.
+function Welcome() {
+    return (
+        <Band>
+            <h1 className={TITLE_CLASS} style={TITLE_GLOW}>
+                Nalu Escuela Holística
+            </h1>
+            <p className="mb-2 text-sm leading-snug tracking-wide text-balance text-ink-bright">
+                Escuela de Cursos Holísticos Online
+            </p>
+            {/* Left out on a very short phone, where it would run into the swipe hint. */}
+            <p className="mx-auto mb-3 max-w-[19rem] font-sans text-sm leading-snug text-balance text-ink-body [@media(max-height:620px)]:hidden">
+                Tarot, numerología, magia draconiana y más. Aprende a tu ritmo en el Reino de Nalu.
+            </p>
+        </Band>
+    );
+}
+
+function SceneTitle({ children }: { children: string }) {
+    return (
+        <Band>
+            <h2 className={TITLE_CLASS} style={TITLE_GLOW}>
+                {children}
+            </h2>
+        </Band>
+    );
+}
+
+const TITLE_CLASS =
+    "my-2.5 text-[22px] leading-[1.25] font-semibold tracking-[0.05em] text-balance text-gold uppercase";
+const TITLE_GLOW = { textShadow: "0 0 18px rgba(250,206,73,0.45)" };
+
 // A heading band rather than a plaque: it spans the screen and fades out at both ends,
 // with double gold rules above and below and the diamond-and-rule ornament of the home
 // page's heading.
-function SceneTitle({ children }: { children: string }) {
+function Band({ children }: { children: ReactNode }) {
     return (
         <div
             className="relative w-screen px-6 py-5 text-center"
@@ -90,12 +138,7 @@ function SceneTitle({ children }: { children: string }) {
         >
             <GoldRules className="top-0" />
             <Ornament />
-            <h2
-                className="my-2.5 text-[22px] leading-[1.25] font-semibold tracking-[0.05em] text-balance text-gold uppercase"
-                style={{ textShadow: "0 0 18px rgba(250,206,73,0.45)" }}
-            >
-                {children}
-            </h2>
+            {children}
             <Ornament />
             <GoldRules className="bottom-0" />
         </div>

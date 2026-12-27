@@ -157,7 +157,8 @@ export default auth(async req => {
 // Run on every route EXCEPT API handlers, Next internals, and static assets.
 // Excluding these keeps auth callbacks, JS/CSS, and images loading untouched.
 // Videos too: the castle's phone version fetches eight of them on every visit,
-// and each would otherwise cost an Arcjet decision and a share of its quota.
+// and each would otherwise cost an Arcjet decision and a share of its quota. The
+// same goes for the .webp stills that stand in for them.
 export const config = {
-    matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.mp4$).*)"],
+    matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.mp4$|.*\\.webp$).*)"],
 };
