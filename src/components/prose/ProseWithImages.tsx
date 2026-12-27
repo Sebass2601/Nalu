@@ -1,3 +1,11 @@
+"use client";
+
+// A client component so the text reaches the page as one piece of data. Rendered on
+// the server alone, a long text is streamed to the browser in many small pieces, and
+// one of them can be given the name of another part of the page: the browser then puts
+// the wrong one in place, and the article and the navbar go missing (React #37078).
+// The words are in the HTML either way.
+
 import { Fragment } from "react";
 
 import { cn } from "@/lib/utils";
