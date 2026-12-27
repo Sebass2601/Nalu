@@ -18,18 +18,18 @@ const INTRO_VIDEO = "/castle-videos/video-1.mp4";
 // One room per category, in walking order. Categories are matched by id, which a
 // rename in the admin does not change; the title shown is the category's
 // description, read from the database. `button` is where "Ver Cursos" sits in that
-// room's frame (fractions of its width and height), on whatever the room centres on.
+// room's frame (fractions of its width and height), over the table or the floor rather than on a face.
 const ROOMS = [
     // El Observatorio de los Oráculos
     { video: "/castle-videos/video-2.mp4", categoryId: "985005ee-cc3d-4307-9227-09bf83efea05", button: { x: 0.5, y: 0.74 } },
     // El Salón de las Inteligencias Mágicas
-    { video: "/castle-videos/video-3.mp4", categoryId: "4fbb2ff0-e395-4ac8-bc41-45fc78a042e9", button: { x: 0.5, y: 0.62 } },
+    { video: "/castle-videos/video-3.mp4", categoryId: "4fbb2ff0-e395-4ac8-bc41-45fc78a042e9", button: { x: 0.36, y: 0.78 } },
     // La Torre del Tiempo
     { video: "/castle-videos/video-4.mp4", categoryId: "910db7e6-b0f7-4148-9f03-e02dca7286d7", button: { x: 0.5, y: 0.8 } },
     // La Biblioteca de los Números
     { video: "/castle-videos/video-5.mp4", categoryId: "b006c07f-3f78-42e1-950e-1dec123ae835", button: { x: 0.5, y: 0.66 } },
     // El Reino Escondido
-    { video: "/castle-videos/video-6.mp4", categoryId: "0f077991-d335-46f2-86c1-4bca3e4cea37", button: { x: 0.5, y: 0.72 } },
+    { video: "/castle-videos/video-6.mp4", categoryId: "0f077991-d335-46f2-86c1-4bca3e4cea37", button: { x: 0.5, y: 0.84 } },
     // El Santuario Dracónico
     { video: "/castle-videos/video-7.mp4", categoryId: "ff461a15-0fc6-4572-bd43-89983052512d", button: { x: 0.5, y: 0.8 } },
     // La Galería de las Artes Mágicas
