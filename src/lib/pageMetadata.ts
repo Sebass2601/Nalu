@@ -39,15 +39,27 @@ const SHARED_OPEN_GRAPH = {
 export function pageMetadata({
     path,
     title,
+    absoluteTitle = false,
     description = SITE_DESCRIPTION,
     image,
+    article,
 }: {
     path: string;
     title?: string;
+    // Use `title` exactly as written, without "· Nalu Escuela" after it.
+    absoluteTitle?: boolean;
     description?: string;
     image?: string;
+    // For a blog article: its preview card says so, with its dates and author.
+    article?: {
+        publishedTime?: string;
+        modifiedTime: string;
+        authors: string[];
+        section?: string;
+    };
 }): Metadata {
-    const fullTitle = title == null ? SITE_TITLE : `${title} · ${SITE_NAME}`;
+    const fullTitle =
+        title == null ? SITE_TITLE : absoluteTitle ? title : `${title} · ${SITE_NAME}`;
     // The page's own picture, or else the site-wide share card. The fallback
     // has to be stated here: `app/opengraph-image.png` is only filled in for
     // pages that leave `openGraph` alone, and the shallow merge above means
@@ -65,11 +77,12 @@ export function pageMetadata({
     };
 
     return {
-        ...(title == null ? {} : { title }),
+        ...(title == null ? {} : { title: absoluteTitle ? { absolute: title } : title }),
         description,
         alternates: { canonical: path },
         openGraph: {
             ...SHARED_OPEN_GRAPH,
+            ...(article ? { type: "article" as const, ...article } : {}),
             url: path,
             title: fullTitle,
             description,

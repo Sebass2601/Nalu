@@ -5,6 +5,7 @@ import { db } from "@/drizzle/db";
 import { ProductTable } from "@/drizzle/schema";
 import { getProductGlobalTag } from "@/app/features/products/db/cache/products";
 import { getCategoryGlobalTag } from "@/app/features/categories/db/cache/categories";
+import { getPublishedAnnouncements } from "@/app/features/announcements/db/announcementFeed";
 
 const BASE_URL = "https://naluescuela.com";
 
@@ -30,9 +31,10 @@ const BASE_URL = "https://naluescuela.com";
 // prerendered sitemap would freeze every `lastModified` at build time and tell
 // crawlers the site had not changed since the last deploy.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-    const [products, categories] = await Promise.all([
+    const [products, categories, articles] = await Promise.all([
         getPublicProductRoutes(),
         getCategoryRoutes(),
+        getBlogArticleRoutes(),
     ]);
 
     return [
@@ -79,10 +81,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             priority: 0.5,
         },
         {
-            url: `${BASE_URL}/announcements`,
+            url: `${BASE_URL}/blog`,
             lastModified: new Date(),
             changeFrequency: "weekly",
-            priority: 0.5,
+            priority: 0.6,
         },
         // Low priority, but listed: it is public, and it is where a visitor
         // checks who runs the school and how refunds work before paying.
@@ -94,6 +96,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         },
         ...categories,
         ...products,
+        ...articles,
     ];
 
     // /subscribe is not in that list. The plan is not on sale — the navbar
@@ -143,5 +146,18 @@ async function getCategoryRoutes(): Promise<MetadataRoute.Sitemap> {
         lastModified: category.updatedAt,
         changeFrequency: "monthly" as const,
         priority: 0.7,
+    }));
+}
+
+// Every public article of the Blog de Nalu, at its readable address. Private ones
+// are not returned by the query, so a draft never reaches the sitemap.
+async function getBlogArticleRoutes(): Promise<MetadataRoute.Sitemap> {
+    const articles = await getPublishedAnnouncements();
+
+    return articles.map(article => ({
+        url: `${BASE_URL}/blog/${article.slug}`,
+        lastModified: article.updatedAt,
+        changeFrequency: "monthly" as const,
+        priority: 0.6,
     }));
 }

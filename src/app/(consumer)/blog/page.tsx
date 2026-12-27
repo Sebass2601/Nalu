@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { getPublishedAnnouncements } from "@/app/features/announcements/db/announcementFeed";
 
-// The door onto the announcements. It has nothing of its own to show: it finds the
-// newest notice and sends the reader to it, so /announcements is an address that
+// The door onto the blog. It has nothing of its own to show: it finds the
+// newest article and sends the reader to it, so /blog is an address that
 // keeps pointing at the latest news as more is published.
 //
 // The list arrives newest-first from the query, so the newest one is simply the
@@ -20,7 +20,7 @@ export default async function AnnouncementsPage() {
     const newest = announcements[0];
 
     // Outside any try/catch, as it must be: `redirect` works by throwing.
-    if (newest != null) redirect(`/announcements/${newest.id}`);
+    if (newest != null) redirect(`/blog/${newest.slug}`);
 
     return <NothingPublishedYet />;
 }
@@ -32,10 +32,10 @@ function NothingPublishedYet() {
     return (
         <div className="flex flex-col items-center gap-4 py-24 text-center">
             <h1 className="text-4xl tracking-wide text-ink-bright sm:text-5xl">
-                Anuncios
+                Blog de Nalu
             </h1>
             <p className="text-xl text-ink-body">
-                No hay anuncios por ahora, ¡revisa esta página en el futuro!
+                Aún no hay artículos publicados, ¡vuelve pronto!
             </p>
         </div>
     );

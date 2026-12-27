@@ -15,6 +15,7 @@ export function formatPlural(
 // site is Spanish, so the dates are too.
 export function formatDate(date: Date) {
     return date.toLocaleDateString("es", {
+        timeZone: SITE_TIME_ZONE,
         day: "numeric",
         month: "long",
         year: "numeric",
@@ -31,7 +32,7 @@ export function formatDate(date: Date) {
 const SITE_TIME_ZONE = "America/Panama";
 
 // Short numeric dates — "17/08/26". Used where a date sits beside something else
-// and has to stay out of its way: the announcement tabs in the lateral menu,
+// and has to stay out of its way: the article tabs in the blog's side menu,
 // where the name is the thing being read and the date is only there to place it.
 //
 // Day first, then month, then a two-digit year, all zero-padded, which is both

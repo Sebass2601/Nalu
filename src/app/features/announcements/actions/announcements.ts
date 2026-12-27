@@ -9,31 +9,31 @@ import {
     canUpdateAnnouncements,
 } from "../permissions/announcements";
 import {
+    findSlugOwner,
     insertAnnouncement,
     updateAnnouncement as updateAnnouncementDB,
     deleteAnnouncement as deleteAnnouncementDB,
 } from "../db/announcements";
 import { getCurrentUser } from "../../users/actions/currentUser";
 
-// Creating an announcement sends the admin straight to its edit screen rather
-// than back to the list, because creating one is never the end of the job: the
-// pictures can only be attached once the row has an id, and that screen is where
-// they are attached. A "created successfully" toast over a list, with the new
-// notice sitting there empty, would be an invitation to forget the rest.
-//
-// `redirect` throws, so it is called after every await and outside any try/catch.
+const SLUG_TAKEN = {
+    error: true,
+    message: "Esa URL ya la usa otro artículo del blog. Elige otra.",
+};
+
 export async function createAnnouncement(
     unsafeData: z.infer<typeof announcementSchema>
 ) {
     const { success, data } = announcementSchema.safeParse(unsafeData);
 
     if (!success || !canCreateAnnouncements(await getCurrentUser())) {
-        return { error: true, message: "Hubo un error creando el anuncio." };
+        return { error: true, message: "Hubo un error creando el artículo." };
     }
+    if ((await findSlugOwner(data.slug)) != null) return SLUG_TAKEN;
 
     const announcement = await insertAnnouncement(data);
 
-    redirect(`/admin/announcements/${announcement.id}/edit`);
+    redirect(`/admin/blog/${announcement.id}/edit`);
 }
 
 export async function updateAnnouncement(
@@ -45,21 +45,23 @@ export async function updateAnnouncement(
     if (!success || !canUpdateAnnouncements(await getCurrentUser())) {
         return {
             error: true,
-            message: "Hubo un error al actualizar el anuncio.",
+            message: "Hubo un error al actualizar el artículo.",
         };
     }
+    // Another article's former address may be taken over; its current one may not.
+    if ((await findSlugOwner(data.slug, id)) === "current") return SLUG_TAKEN;
 
     await updateAnnouncementDB(id, data);
 
-    return { error: false, message: "Anuncio actualizado exitosamente." };
+    return { error: false, message: "Artículo actualizado exitosamente." };
 }
 
 export async function deleteAnnouncement(id: string) {
     if (!canDeleteAnnouncements(await getCurrentUser())) {
-        return { error: true, message: "Error al eliminar el anuncio." };
+        return { error: true, message: "Error al eliminar el artículo." };
     }
 
     await deleteAnnouncementDB(id);
 
-    return { error: false, message: "Anuncio eliminado exitosamente." };
+    return { error: false, message: "Artículo eliminado exitosamente." };
 }

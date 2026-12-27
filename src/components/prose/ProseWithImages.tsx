@@ -8,6 +8,8 @@ import {
 } from "./ImageGallery";
 import { splitIntoBoldSegments } from "./inlineBold";
 import { splitIntoParagraphs } from "./paragraphs";
+import { RichBlock } from "./RichBlock";
+import { parseBlocks } from "./richText";
 
 // One paragraph, with any *asterisked* stretches drawn bold.
 //
@@ -79,12 +81,17 @@ export function ProseWithImages({
     content,
     images,
     paged,
+    rich = false,
 }: {
     content: string | null;
     images: GalleryImage[];
     // Present when the text is being cut into pages of a fixed height.
     paged?: PagedGallery;
+    // Reads the blog editor's marks: subheadings, lists and links (see richText.ts).
+    rich?: boolean;
 }) {
+    if (rich) return <RichProse content={content} images={images} paged={paged} />;
+
     const paragraphs = splitIntoParagraphs(content);
 
     // With more than one paragraph the first one runs full width and the picture
@@ -128,6 +135,40 @@ export function ProseWithImages({
                         text={paragraph}
                         className="mb-4 last:mb-0"
                     />
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// The same layout with the blog's marks read: an opening paragraph across the
+// full width, then the picture floated beside the rest.
+function RichProse({
+    content,
+    images,
+    paged,
+}: {
+    content: string | null;
+    images: GalleryImage[];
+    paged?: PagedGallery;
+}) {
+    const blocks = parseBlocks(content);
+    const hasLead = blocks.length > 1 && blocks[0].type === "paragraph";
+    const lead = hasLead ? blocks[0] : null;
+    const rest = hasLead ? blocks.slice(1) : blocks;
+
+    return (
+        <div
+            className={cn(
+                "select-none font-sans text-base leading-relaxed tracking-normal text-ink-body",
+                !paged && "flex flex-col gap-4",
+            )}
+        >
+            {lead && <RichBlock block={lead} className={paged && "mb-4"} />}
+            <div className="after:block after:clear-both after:content-['']">
+                <ImageGallery images={images} paged={paged} />
+                {rest.map((block, index) => (
+                    <RichBlock key={index} block={block} className="mb-4 last:mb-0" />
                 ))}
             </div>
         </div>

@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
       // bring the page back, remove this line, give it back its word in the
       // navbar and its doorway on the castle, and list it in the sitemap.
       { source: "/mas", destination: "/", permanent: false },
+      // Anuncios became the Blog de Nalu. An old /announcements/<id> lands on
+      // /blog/<id>, whose page sends it on to the article's readable address.
+      { source: "/announcements", destination: "/blog", permanent: true },
+      { source: "/announcements/:path*", destination: "/blog/:path*", permanent: true },
+      { source: "/admin/announcements", destination: "/admin/blog", permanent: true },
+      { source: "/admin/announcements/:path*", destination: "/admin/blog/:path*", permanent: true },
     ];
   },
   images: {

@@ -1,22 +1,44 @@
 import { AnnouncementStatusEnum } from "@/drizzle/schema";
+import { isValidSlug, SLUG_MAX_LENGTH } from "@/lib/slug";
 import { z } from "zod";
 
-// What the announcement form is allowed to send.
+// "" is what an untouched input submits; it is stored as null.
+const optionalText = (max: number, message: string) =>
+    z
+        .string()
+        .trim()
+        .max(max, message)
+        .transform(value => (value === "" ? null : value))
+        .nullable();
+
+// What the blog article form is allowed to send.
 //
-// `content` is optional here even though an announcement with nothing in it is
-// pointless to publish. The reason is the pictures: images belong to an
-// announcement id, so there is nothing to attach them to until the row exists —
-// requiring finished text to save would mean no images without text, and the
-// writing often follows the picture. `status` is what decides whether an
-// unfinished one is visible, and it defaults to private.
+// `content` is optional: images belong to an article id, so an article is often
+// saved before its text is written. `status` decides whether it is visible, and
+// it defaults to private.
 export const announcementSchema = z.object({
-    name: z.string().min(1, "Required"),
+    name: z.string().trim().min(1, "Escribe un título."),
     status: z.enum(AnnouncementStatusEnum.enumValues),
-    // "" is what an untouched textarea submits, and it means "nothing written"
-    // rather than "an empty string" — so it is stored as null, matching the
-    // column and keeping one representation of empty instead of two.
     content: z
         .string()
         .transform(value => (value === "" ? null : value))
         .nullable(),
+    slug: z
+        .string()
+        .trim()
+        .min(1, "Escribe la URL del artículo.")
+        .max(SLUG_MAX_LENGTH, `Máximo ${SLUG_MAX_LENGTH} caracteres.`)
+        .refine(isValidSlug, "Solo minúsculas sin acentos, números y guiones (ej. que-es-la-numerologia)."),
+    seoTitle: optionalText(100, "Máximo 100 caracteres."),
+    metaDescription: optionalText(300, "Máximo 300 caracteres."),
+    author: z.string().trim().min(1, "Escribe el nombre del autor.").max(100, "Máximo 100 caracteres."),
+    categoryId: z
+        .string()
+        .nullable()
+        .transform(value => (value === "" ? null : value))
+        .pipe(z.uuid().nullable()),
+});
+
+export const blogCategorySchema = z.object({
+    name: z.string().trim().min(1, "Escribe un nombre.").max(60, "Máximo 60 caracteres."),
 });

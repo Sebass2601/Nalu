@@ -7,7 +7,7 @@ import {
     LayoutGridIcon,
     LibraryIcon,
     LockIcon,
-    MegaphoneIcon,
+    NewspaperIcon,
     PackageIcon,
     PaletteIcon,
     ReceiptTextIcon,
@@ -17,7 +17,7 @@ import { CornerMenu } from "@/components/ui/CornerMenu";
 const ADMIN_PAGES = [
     { href: "/admin/products", label: "Productos", Icon: PackageIcon },
     { href: "/admin/courses", label: "Cursos", Icon: BookIcon },
-    { href: "/admin/announcements", label: "Anuncios", Icon: MegaphoneIcon },
+    { href: "/admin/blog", label: "Blog de Nalu", Icon: NewspaperIcon },
     { href: "/admin/grimorio", label: "Grimorio", Icon: BookOpenTextIcon },
     { href: "/admin/galeria", label: "Galería", Icon: PaletteIcon },
     { href: "/admin/biblioteca", label: "Biblioteca", Icon: LibraryIcon },

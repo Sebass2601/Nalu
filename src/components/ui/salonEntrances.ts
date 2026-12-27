@@ -23,7 +23,7 @@ export const SALON_ENTRANCES = [
   // plaque clears the edge of the painting: at this scale it is half a plaque
   // wide from the left border, and the artwork's own edge is the screen's on a
   // desktop.
-  { id: "anuncios", label: "Anuncios", href: "/announcements", x: 0.078, y: 0.529 },
+  { id: "anuncios", label: "Blog de Nalu", href: "/blog", x: 0.078, y: 0.529 },
   // The pair of closed books, on their spines.
   { id: "sobre-nosotros", label: "Sobre Nosotros", href: "/sobre-nosotros", x: 0.262, y: 0.588 },
   // The gutter of the open book, where the two pages meet. Featured: it is the

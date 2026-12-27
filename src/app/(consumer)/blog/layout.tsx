@@ -10,7 +10,7 @@ import { formatShortDate } from "@/lib/formatters";
 // whichever one is open beside it.
 //
 // The same frame /clases-gratuitas uses, with a different panel inside it. Being a
-// layout is what makes the panel survive moving between announcements — a layout
+// layout is what makes the panel survive moving between articles — a layout
 // is not re-rendered when you navigate between its own pages, so the menu stays
 // open and stays scrolled where it was.
 //
@@ -19,7 +19,7 @@ import { formatShortDate } from "@/lib/formatters";
 // list and the announcement itself — arrive behind their own boundaries.
 export default function AnnouncementsLayout({
     children,
-}: LayoutProps<"/announcements">) {
+}: LayoutProps<"/blog">) {
     return (
         // No background of its own — see /sobre-nosotros and /clases-gratuitas, which
         // are hosted the same way. CarvedBackdrop paints at `-z-10`, so an opaque
@@ -29,7 +29,7 @@ export default function AnnouncementsLayout({
             <CarvedBackdrop />
 
             <SideMenuFrame
-                menuLabel="Anuncios"
+                menuLabel="Blog de Nalu"
                 menu={
                     <Suspense fallback={<MenuSkeleton />}>
                         <AnnouncementMenu />
@@ -42,21 +42,22 @@ export default function AnnouncementsLayout({
     );
 }
 
-// The list of published announcements, fetched once for the whole route.
+// The list of published articles, fetched once for the whole route.
 //
 // The date is formatted HERE, on the server, and handed down as a finished string.
 // Formatting it in the browser would read the visitor's own clock and timezone —
 // two readers would see two different days for the same announcement, and the
 // server's first render would disagree with the browser's second one.
 async function AnnouncementMenu() {
-    const announcements = await getPublishedAnnouncements();
+    const articles = await getPublishedAnnouncements();
 
     return (
         <AnnouncementNav
-            announcements={announcements.map(({ id, name, createdAt }) => ({
-                id,
+            articles={articles.map(({ slug, name, publishedAt, createdAt, category }) => ({
+                slug,
                 name,
-                publishedOn: formatShortDate(createdAt),
+                publishedOn: formatShortDate(publishedAt ?? createdAt),
+                category: category?.name ?? null,
             }))}
         />
     );

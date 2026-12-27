@@ -6,7 +6,7 @@ import {
     GraduationCapIcon,
     LibraryIcon,
     type LucideIcon,
-    MegaphoneIcon,
+    NewspaperIcon,
     MenuIcon,
     PaletteIcon,
     UsersIcon,
@@ -17,7 +17,7 @@ import { SALON_ENTRANCES } from "./salonEntrances";
 // Keyed by the doorway's id, so a doorway added to the salon without an icon is
 // a type error here rather than a blank row in the menu.
 const ICONS: Record<(typeof SALON_ENTRANCES)[number]["id"], LucideIcon> = {
-    anuncios: MegaphoneIcon,
+    anuncios: NewspaperIcon,
     "sobre-nosotros": UsersIcon,
     cursos: GraduationCapIcon,
     grimorio: BookOpenTextIcon,

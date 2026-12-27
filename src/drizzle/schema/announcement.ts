@@ -1,7 +1,9 @@
-import { pgEnum, pgTable, text } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 import { createdAt, id, updatedAt } from "../schemaHelpers";
 import { AnnouncementImageTable } from "./announcementImage";
+import { AnnouncementOldSlugTable } from "./announcementOldSlug";
+import { BlogCategoryTable } from "./blogCategory";
 
 // Published or still being written. The same two words a course section uses, and
 // for the same reason: an announcement is either on the site or it is not, and
@@ -17,8 +19,9 @@ export const AnnouncementStatusEnum = pgEnum(
     announcementStatuses
 );
 
-// One notice on /announcements: a heading, a piece of writing, and the pictures
-// set into it.
+// One article of the Blog de Nalu, at /blog/<slug>: a heading, a piece of writing,
+// and the pictures set into it. The tables keep their original "announcements"
+// name; only what visitors and admins read was renamed.
 //
 // Shaped after a text lesson, which is what it is in every way that matters to a
 // reader — and deliberately NOT stored as one. A lesson belongs to a section
@@ -26,9 +29,7 @@ export const AnnouncementStatusEnum = pgEnum(
 // these off a fake course would mean a row in the catalogue that must be hidden
 // from every page that lists courses.
 //
-// There is no `order` column. Announcements are read newest first, and `createdAt`
-// already says which that is — a position column would be a second, editable
-// answer to a question the timestamp already answers correctly.
+// There is no `order` column. Articles are read newest first, by `publishedAt`.
 export const AnnouncementTable = pgTable("announcements", {
     id,
     name: text().notNull(),
@@ -38,13 +39,31 @@ export const AnnouncementTable = pgTable("announcements", {
     content: text(),
     // Private by default, so publishing is always something someone chose to do.
     status: AnnouncementStatusEnum().notNull().default("private"),
+    // The article's address: /blog/<slug>. The app always sets it; the random
+    // default only keeps an insert from failing if an older build writes a row.
+    slug: text().notNull().unique().default(sql`gen_random_uuid()::text`),
+    // What Google shows. Both optional: the name and the start of the text are
+    // used when they are left empty.
+    seoTitle: text(),
+    metaDescription: text(),
+    author: text().notNull().default("Nalu Escuela Holística"),
+    // Set the first time the article is made public, and kept after that.
+    publishedAt: timestamp({ withTimezone: true }),
+    categoryId: uuid().references(() => BlogCategoryTable.id, {
+        onDelete: "set null",
+    }),
     createdAt,
     updatedAt,
 });
 
 export const AnnouncementRelationships = relations(
     AnnouncementTable,
-    ({ many }) => ({
+    ({ many, one }) => ({
         images: many(AnnouncementImageTable),
+        oldSlugs: many(AnnouncementOldSlugTable),
+        category: one(BlogCategoryTable, {
+            fields: [AnnouncementTable.categoryId],
+            references: [BlogCategoryTable.id],
+        }),
     })
 );

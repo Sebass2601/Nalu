@@ -211,6 +211,13 @@
       "when": 1798320783420,
       "tag": "0029_abnormal_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798335477396,
+      "tag": "0030_bright_sleeper",
+      "breakpoints": true
     }
   ]
 }

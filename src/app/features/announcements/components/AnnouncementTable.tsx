@@ -29,8 +29,11 @@ export function AnnouncementTable({
     announcements: {
         id: string;
         name: string;
+        slug: string;
         status: AnnouncementStatus;
         createdAt: Date;
+        publishedAt: Date | null;
+        category: { name: string } | null;
     }[];
 }) {
     return (
@@ -39,11 +42,12 @@ export function AnnouncementTable({
                 <TableRow>
                     <TableHead>
                         {formatPlural(announcements.length, {
-                            singular: "anuncio",
-                            plural: "anuncios",
+                            singular: "artículo",
+                            plural: "artículos",
                         })}
                     </TableHead>
-                    <TableHead>Fecha</TableHead>
+                    <TableHead>Categoría</TableHead>
+                    <TableHead>Publicado</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead>Acciones</TableHead>
                 </TableRow>
@@ -51,15 +55,25 @@ export function AnnouncementTable({
             <TableBody>
                 {announcements.map(announcement => (
                     <TableRow key={announcement.id}>
-                        <TableCell className="font-bold">
-                            {announcement.name}
+                        <TableCell>
+                            <p className="font-bold">{announcement.name}</p>
+                            <p className="text-xs text-muted-foreground">/blog/{announcement.slug}</p>
+                        </TableCell>
+                        <TableCell>
+                            {announcement.category?.name ?? (
+                                <span className="text-muted-foreground">—</span>
+                            )}
                         </TableCell>
                         {/* The full date here rather than the menu's dd/mm/yy:
                             this is a working list, and "17 de agosto de 2026"
                             is the form that answers "when was that one?"
                             without being decoded. */}
                         <TableCell>
-                            {formatDate(announcement.createdAt)}
+                            {announcement.publishedAt ? (
+                                formatDate(announcement.publishedAt)
+                            ) : (
+                                <span className="text-muted-foreground">Sin publicar</span>
+                            )}
                         </TableCell>
                         <TableCell>
                             <Badge
@@ -76,7 +90,7 @@ export function AnnouncementTable({
                             <div className="flex items-center gap-2">
                                 <Button asChild size="sm" variant="outline">
                                     <Link
-                                        href={`/admin/announcements/${announcement.id}/edit`}
+                                        href={`/admin/blog/${announcement.id}/edit`}
                                     >
                                         Editar
                                     </Link>
@@ -88,11 +102,11 @@ export function AnnouncementTable({
                                 {announcement.status === "public" && (
                                     <Button asChild size="sm" variant="outline">
                                         <Link
-                                            href={`/announcements/${announcement.id}`}
+                                            href={`/blog/${announcement.slug}`}
                                         >
                                             <EyeIcon />
                                             <span className="sr-only">
-                                                Ver anuncio
+                                                Ver artículo
                                             </span>
                                         </Link>
                                     </Button>
@@ -112,7 +126,7 @@ export function AnnouncementTable({
                                 >
                                     <Trash2Icon />
                                     <span className="sr-only">
-                                        Eliminar anuncio
+                                        Eliminar artículo
                                     </span>
                                 </ActionButton>
                             </div>

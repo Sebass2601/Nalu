@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache"
 type CACHE_TAG =
     | "announcements"
     | "biblioteca"
+    | "blogCategories"
     | "galeria"
     | "grimorio"
     | "products"

@@ -112,6 +112,19 @@ export async function getPublicProduct(id: string) {
     });
 }
 
+// The name and address of every public product: the courses the blog editor can
+// link to.
+export async function getPublicProductLinks() {
+    "use cache";
+    cacheTag(getProductGlobalTag());
+
+    return db.query.ProductTable.findMany({
+        columns: { id: true, name: true },
+        where: wherePublicProducts,
+        orderBy: asc(ProductTable.name),
+    });
+}
+
 // The courses a product bundles, as ids — the same set a completed purchase
 // grants, read the same way the webhook reads it.
 //

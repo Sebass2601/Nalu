@@ -37,7 +37,7 @@ const WIDE_SCREEN = "(min-width: 64rem)";
 // opens it, the panel itself, and whatever was chosen.
 //
 // Shared by /clases-gratuitas, where the panel lists a free course's classes, and
-// /announcements, where it lists notices. Everything about how the panel behaves
+// /blog, where it lists the Blog de Nalu's articles. Everything about how the panel behaves
 // lives here; what goes inside it is the caller's business.
 //
 // The menu arrives as a prop rather than as `children` so that it can be wrapped
@@ -57,7 +57,7 @@ export function SideMenuFrame({
 }: {
     menu: ReactNode;
     // What the button says, and therefore what the panel is called: "Clases" on
-    // /clases-gratuitas, "Anuncios" on /announcements. There is no default — a button
+    // /clases-gratuitas, "Blog de Nalu" on /blog. There is no default — a button
     // labelled for the wrong page is worse than a compile error.
     menuLabel: string;
     backHref?: string;
