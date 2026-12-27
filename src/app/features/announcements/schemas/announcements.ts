@@ -11,6 +11,15 @@ const optionalText = (max: number, message: string) =>
         .transform(value => (value === "" ? null : value))
         .nullable();
 
+// Far more than an article needs; it only keeps a mistake from filling the row.
+export const FAQ_MAX = 50;
+
+// Both halves are required: a question with no answer would open onto nothing.
+const faqSchema = z.object({
+    question: z.string().trim().min(1, "Escribe la pregunta.").max(300, "Máximo 300 caracteres."),
+    answer: z.string().trim().min(1, "Escribe la respuesta.").max(5000, "Máximo 5000 caracteres."),
+});
+
 // What the blog article form is allowed to send.
 //
 // `content` is optional: images belong to an article id, so an article is often
@@ -37,6 +46,7 @@ export const announcementSchema = z.object({
         .nullable()
         .transform(value => (value === "" ? null : value))
         .pipe(z.uuid().nullable()),
+    faqs: z.array(faqSchema).max(FAQ_MAX, `Máximo ${FAQ_MAX} preguntas.`),
 });
 
 export const blogCategorySchema = z.object({

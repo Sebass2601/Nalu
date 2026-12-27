@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import { createdAt, id, updatedAt } from "../schemaHelpers";
 import { AnnouncementImageTable } from "./announcementImage";
@@ -19,6 +19,10 @@ export const AnnouncementStatusEnum = pgEnum(
     announcementStatuses
 );
 
+// One of an article's frequently asked questions. The answer takes the same marks as
+// the article's text (see richText.ts).
+export type Faq = { question: string; answer: string };
+
 // One article of the Blog de Nalu, at /blog/<slug>: a heading, a piece of writing,
 // and the pictures set into it. The tables keep their original "announcements"
 // name; only what visitors and admins read was renamed.
@@ -37,6 +41,10 @@ export const AnnouncementTable = pgTable("announcements", {
     // before there is anything to read, and a draft with no words in it yet is a
     // normal stage of writing rather than an error.
     content: text(),
+    // The questions at the end of the article, in the order they are read. Kept in the
+    // row rather than in a table of their own: they are always read and saved together
+    // with the article, and mean nothing without it.
+    faqs: jsonb().$type<Faq[]>().notNull().default([]),
     // Private by default, so publishing is always something someone chose to do.
     status: AnnouncementStatusEnum().notNull().default("private"),
     // The article's address: /blog/<slug>. The app always sets it; the random

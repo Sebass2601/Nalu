@@ -151,6 +151,9 @@ export function ProseWithImages({
 
 // The same layout with the blog's marks read: an opening paragraph across the
 // full width, then the picture floated beside the rest.
+//
+// The blog's words can be selected and copied, addresses included, unlike the
+// plain text above, which lessons and the salon's rooms use.
 function RichProse({
     content,
     images,
@@ -168,7 +171,7 @@ function RichProse({
     return (
         <div
             className={cn(
-                "select-none font-sans text-base leading-relaxed tracking-normal text-ink-body",
+                "font-sans text-base leading-relaxed tracking-normal text-ink-body",
                 !paged && "flex flex-col gap-4",
             )}
         >

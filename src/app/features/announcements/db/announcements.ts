@@ -45,6 +45,7 @@ export async function getAnnouncement(id: string) {
             id: true,
             name: true,
             content: true,
+            faqs: true,
             status: true,
             slug: true,
             seoTitle: true,

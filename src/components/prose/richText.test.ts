@@ -22,7 +22,7 @@ describe("parseBlocks", () => {
             { type: "paragraph", text: "Un estudio de los números.\nSegunda línea del mismo párrafo." },
             { type: "heading", level: 3, text: "Los números" },
             { type: "list", ordered: false, items: ["Uno", "Dos"] },
-            { type: "list", ordered: true, items: ["Primero", "Segundo"] },
+            { type: "list", ordered: true, start: 1, items: ["Primero", "Segundo"] },
         ]);
     });
 
@@ -33,6 +33,15 @@ describe("parseBlocks", () => {
             { type: "paragraph", text: "Texto" },
             { type: "list", ordered: false, items: ["a", "b"] },
             { type: "paragraph", text: "Fin" },
+        ]);
+    });
+
+    test("a numbered list starts at the number that was typed", () => {
+        expect(parseBlocks("1. Agradece\n\n2. Reconoce\n\nUn párrafo\n\n3) Elige\n4) Cierra")).toEqual([
+            { type: "list", ordered: true, start: 1, items: ["Agradece"] },
+            { type: "list", ordered: true, start: 2, items: ["Reconoce"] },
+            { type: "paragraph", text: "Un párrafo" },
+            { type: "list", ordered: true, start: 3, items: ["Elige", "Cierra"] },
         ]);
     });
 
@@ -78,6 +87,54 @@ describe("parseInline", () => {
     test("bold inside a link's text is dropped to plain", () => {
         expect(parseInline("[**Ver** curso](/products/x)")).toEqual([
             { type: "link", text: "Ver curso", href: "/products/x" },
+        ]);
+    });
+
+    test("an address typed on its own is a link", () => {
+        expect(parseInline("Mira https://naluescuela.com/products y vuelve")).toEqual([
+            { type: "text", text: "Mira " },
+            { type: "link", text: "https://naluescuela.com/products", href: "https://naluescuela.com/products" },
+            { type: "text", text: " y vuelve" },
+        ]);
+    });
+
+    test("the punctuation after an address is not part of it", () => {
+        const address = (text: string) =>
+            parseInline(text).flatMap(piece => (piece.type === "link" ? [piece.href] : []));
+
+        // Brackets that belong to the address stay; the one that closes the sentence's does not.
+        expect(address("https://doi.org/10.1016/S0065-2601(06)38002-1.")).toEqual([
+            "https://doi.org/10.1016/S0065-2601(06)38002-1",
+        ]);
+        expect(address("(https://a.org/numerology); (https://b.org/numerology).")).toEqual([
+            "https://a.org/numerology",
+            "https://b.org/numerology",
+        ]);
+        expect(address("«https://a.org/x» ¿https://b.org/?q=1&r=2? https://c.org/a_b/…")).toEqual([
+            "https://a.org/x",
+            "https://b.org/?q=1&r=2",
+            "https://c.org/a_b/",
+        ]);
+    });
+
+    test("an address in bold is a link, without stray asterisks", () => {
+        expect(parseInline("**Entra: https://a.org/x** y *https://b.org*")).toEqual([
+            { type: "bold", text: "Entra: " },
+            { type: "link", text: "https://a.org/x", href: "https://a.org/x" },
+            { type: "text", text: " y " },
+            { type: "link", text: "https://b.org", href: "https://b.org" },
+        ]);
+    });
+
+    test("a written link to an address stays one link", () => {
+        expect(parseInline("[https://a.org](https://a.org/x)")).toEqual([
+            { type: "link", text: "https://a.org", href: "https://a.org/x" },
+        ]);
+    });
+
+    test("something that only looks like an address stays as text", () => {
+        expect(parseInline("https://... y https:// y javascript://a.org")).toEqual([
+            { type: "text", text: "https://... y https:// y javascript://a.org" },
         ]);
     });
 

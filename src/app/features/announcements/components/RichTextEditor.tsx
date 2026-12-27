@@ -93,12 +93,15 @@ function ToolButton({ label, Icon, onClick }: { label: string; Icon: typeof Bold
 
 // The article body: a plain textarea with buttons that write the marks for
 // subheadings, bold, lists and links, and a preview of how the page will read.
+// `compact` is for a short piece inside a longer form: no subheadings, no preview.
 export function RichTextEditor({
     value,
     onChange,
     textareaRef,
     courses,
     images,
+    compact = false,
+    label,
 }: {
     value: string;
     onChange: (value: string) => void;
@@ -106,6 +109,9 @@ export function RichTextEditor({
     textareaRef?: (element: HTMLTextAreaElement | null) => void;
     courses: { id: string; name: string }[];
     images: GalleryImage[];
+    compact?: boolean;
+    // What the textarea holds, for screen readers.
+    label?: string;
 }) {
     const area = useRef<HTMLTextAreaElement | null>(null);
     useEffect(() => {
@@ -180,10 +186,17 @@ export function RichTextEditor({
     }
 
     return (
-        <div className="@container flex flex-col gap-3">
+        // A compact one is measured by the form around it. As a container of its own,
+        // inside the form's, Chrome lays it out again when an error message under it
+        // goes away, and the textarea loses the cursor after the first letter.
+        <div className={cn("flex flex-col gap-3", !compact && "@container")}>
             <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Formato del texto">
-                <ToolButton label="Subtítulo" Icon={Heading2Icon} onClick={() => prefix("## ")} />
-                <ToolButton label="Subtítulo menor" Icon={Heading3Icon} onClick={() => prefix("### ")} />
+                {!compact && (
+                    <>
+                        <ToolButton label="Subtítulo" Icon={Heading2Icon} onClick={() => prefix("## ")} />
+                        <ToolButton label="Subtítulo menor" Icon={Heading3Icon} onClick={() => prefix("### ")} />
+                    </>
+                )}
                 <ToolButton label="Negrita" Icon={BoldIcon} onClick={bold} />
                 <ToolButton label="Lista" Icon={ListIcon} onClick={() => prefix("- ")} />
                 <ToolButton label="Lista numerada" Icon={ListOrderedIcon} onClick={() => prefix("1. ")} />
@@ -208,7 +221,7 @@ export function RichTextEditor({
                     </SelectContent>
                 </Select>
 
-                <div className="ml-auto flex rounded-md border @4xl:hidden">
+                <div className={cn("ml-auto flex rounded-md border @4xl:hidden", compact && "hidden")}>
                     {(["write", "preview"] as const).map(t => (
                         <button
                             key={t}
@@ -263,34 +276,39 @@ export function RichTextEditor({
                 </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
+            <div className={cn("grid grid-cols-1 gap-4", !compact && "@4xl:grid-cols-2")}>
                 <Textarea
                     ref={area}
-                    className={cn("min-h-96 font-mono text-sm", tab === "preview" && "hidden @4xl:block")}
-                    placeholder={"Escribe el artículo. Separa los párrafos con una línea vacía.\n\n## Un subtítulo\n\nTexto con **negrita** y un [enlace a un curso](/products/...)."}
+                    aria-label={label}
+                    className={cn("font-mono text-sm", compact ? "min-h-28" : "min-h-96", tab === "preview" && "hidden @4xl:block")}
+                    placeholder={compact ? "Escribe la respuesta." : "Escribe el artículo. Separa los párrafos con una línea vacía.\n\n## Un subtítulo\n\nTexto con **negrita** y un [enlace a un curso](/products/...)."}
                     value={value}
                     onChange={e => onChange(e.target.value)}
                 />
-                <div
-                    aria-label="Vista previa"
-                    className={cn(
-                        "max-h-[40rem] min-h-96 overflow-y-auto rounded-md bg-[#0a1628] p-5",
-                        tab === "write" && "hidden @4xl:block"
-                    )}
-                >
-                    {value.trim() === "" ? (
-                        <p className="font-sans text-sm text-ink-meta">La vista previa aparece aquí.</p>
-                    ) : (
-                        <ProseWithImages content={value} images={images} rich />
-                    )}
-                </div>
+                {!compact && (
+                    <div
+                        aria-label="Vista previa"
+                        className={cn(
+                            "max-h-[40rem] min-h-96 overflow-y-auto rounded-md bg-[#0a1628] p-5",
+                            tab === "write" && "hidden @4xl:block"
+                        )}
+                    >
+                        {value.trim() === "" ? (
+                            <p className="font-sans text-sm text-ink-meta">La vista previa aparece aquí.</p>
+                        ) : (
+                            <ProseWithImages content={value} images={images} rich />
+                        )}
+                    </div>
+                )}
             </div>
 
-            <p className="text-xs text-muted-foreground">
-                Marcas: <code>## Subtítulo</code>, <code>### Subtítulo menor</code>, <code>**negrita**</code>,{" "}
-                <code>- lista</code>, <code>1. lista numerada</code>, <code>[texto](dirección)</code>. Una línea vacía
-                separa párrafos.
-            </p>
+            {!compact && (
+                <p className="text-xs text-muted-foreground">
+                    Marcas: <code>## Subtítulo</code>, <code>### Subtítulo menor</code>, <code>**negrita**</code>,{" "}
+                    <code>- lista</code>, <code>1. lista numerada</code>, <code>[texto](dirección)</code>. Una línea vacía
+                    separa párrafos.
+                </p>
+            )}
         </div>
     );
 }

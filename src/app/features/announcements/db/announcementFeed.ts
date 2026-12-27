@@ -45,6 +45,7 @@ export async function getPublishedAnnouncementBySlug(slug: string) {
             name: true,
             slug: true,
             content: true,
+            faqs: true,
             seoTitle: true,
             metaDescription: true,
             author: true,

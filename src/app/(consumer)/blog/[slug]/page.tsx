@@ -6,8 +6,8 @@ import {
     findPublishedArticleRedirect,
     getPublishedAnnouncementBySlug,
 } from "@/app/features/announcements/db/announcementFeed";
+import { ArticleBody } from "@/app/features/announcements/components/ArticleBody";
 import { CourseClickTracker } from "@/app/features/announcements/components/CourseClickTracker";
-import { ProseWithImages } from "@/components/prose/ProseWithImages";
 import { plainExcerpt } from "@/components/prose/richText";
 import { JsonLd } from "@/components/JsonLd";
 import { ReaderSkeleton } from "@/components/ui/ReaderSkeleton";
@@ -162,7 +162,7 @@ async function BlogArticle({
                 articleTitle={article.name}
                 category={article.category?.name ?? null}
             >
-                <ProseWithImages content={article.content} images={article.images} rich />
+                <ArticleBody content={article.content} images={article.images} faqs={article.faqs} />
             </CourseClickTracker>
         </article>
     );

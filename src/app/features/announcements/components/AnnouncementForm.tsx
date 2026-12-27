@@ -31,6 +31,7 @@ import { plainExcerpt } from "@/components/prose/richText";
 import {
     AnnouncementStatus,
     announcementStatuses,
+    type Faq,
 } from "@/drizzle/schema";
 import {
     createAnnouncement,
@@ -43,6 +44,7 @@ import {
     updateAnnouncementImageOrders,
 } from "../actions/announcementImages";
 import { announcementSchema } from "../schemas/announcements";
+import { FaqEditor } from "./FaqEditor";
 import { RichTextEditor } from "./RichTextEditor";
 
 const announcementStatusLabels: Record<AnnouncementStatus, string> = {
@@ -78,6 +80,7 @@ export function AnnouncementForm({
         id: string;
         name: string;
         content: string | null;
+        faqs: Faq[];
         status: AnnouncementStatus;
         slug: string;
         seoTitle: string | null;
@@ -97,6 +100,7 @@ export function AnnouncementForm({
             name: announcement?.name ?? "",
             status: announcement?.status ?? "private",
             content: announcement?.content ?? "",
+            faqs: announcement?.faqs ?? [],
             slug: announcement?.slug ?? "",
             seoTitle: announcement?.seoTitle ?? "",
             metaDescription: announcement?.metaDescription ?? "",
@@ -324,6 +328,8 @@ export function AnnouncementForm({
                         </FormItem>
                     )}
                 />
+
+                <FaqEditor courses={courses} />
 
                 <fieldset className="flex flex-col gap-4 rounded-lg border p-4">
                     <legend className="px-1 text-sm font-semibold">Cómo aparece en Google</legend>

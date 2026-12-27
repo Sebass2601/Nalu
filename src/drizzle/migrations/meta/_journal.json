@@ -218,6 +218,13 @@
       "when": 1798335477396,
       "tag": "0030_bright_sleeper",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798383719700,
+      "tag": "0031_perfect_snowbird",
+      "breakpoints": true
     }
   ]
 }

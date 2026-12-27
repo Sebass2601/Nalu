@@ -6,6 +6,7 @@
 //   1. elemento           a numbered list
 //   **negrita**           bold (a single *asterisk* pair still works too)
 //   [texto](/products/1)  a link
+//   https://...           a link too, typed on its own
 //
 // A blank line still starts a new paragraph and a single newline still breaks the
 // line, so text written before the editor existed reads exactly as it did.
@@ -16,7 +17,10 @@
 export type Block =
     | { type: "paragraph"; text: string }
     | { type: "heading"; level: 2 | 3; text: string }
-    | { type: "list"; ordered: boolean; items: string[] };
+    // `start` is the number typed on a numbered list's first item. A blank line ends a
+    // list, so items typed with blank lines between them are lists of one, and each
+    // has to keep its own number.
+    | { type: "list"; ordered: boolean; start?: number; items: string[] };
 
 export type Inline =
     | { type: "text"; text: string }
@@ -25,12 +29,12 @@ export type Inline =
 
 const HEADING = /^(#{2,3})\s+(\S.*)$/;
 const BULLET = /^[-*]\s+(\S.*)$/;
-const NUMBERED = /^\d+[.)]\s+(\S.*)$/;
+const NUMBERED = /^(\d+)[.)]\s+(\S.*)$/;
 
 type LineKind =
     | { kind: "heading"; level: 2 | 3; text: string }
     | { kind: "bullet"; text: string }
-    | { kind: "numbered"; text: string }
+    | { kind: "numbered"; number: number; text: string }
     | { kind: "text"; text: string }
     | { kind: "blank" };
 
@@ -45,7 +49,7 @@ function classify(rawLine: string): LineKind {
     const bullet = BULLET.exec(line);
     if (bullet) return { kind: "bullet", text: bullet[1].trim() };
     const numbered = NUMBERED.exec(line);
-    if (numbered) return { kind: "numbered", text: numbered[1].trim() };
+    if (numbered) return { kind: "numbered", number: Number(numbered[1]), text: numbered[2].trim() };
 
     return { kind: "text", text: line };
 }
@@ -55,7 +59,7 @@ export function parseBlocks(content: string | null): Block[] {
 
     const blocks: Block[] = [];
     let paragraph: string[] = [];
-    let list: { ordered: boolean; items: string[] } | null = null;
+    let list: { ordered: boolean; start?: number; items: string[] } | null = null;
 
     const flush = () => {
         if (paragraph.length > 0) blocks.push({ type: "paragraph", text: paragraph.join("\n") });
@@ -76,7 +80,9 @@ export function parseBlocks(content: string | null): Block[] {
             const ordered = line.kind === "numbered";
             if (list == null || list.ordered !== ordered) {
                 flush();
-                list = { ordered, items: [] };
+                list = line.kind === "numbered"
+                    ? { ordered, start: line.number, items: [] }
+                    : { ordered, items: [] };
             }
             list.items.push(line.text);
         } else {
@@ -105,11 +111,55 @@ function stripBold(text: string) {
     return text.replace(BOLD, (_, double, single) => double ?? single);
 }
 
-function splitBold(text: string, out: Inline[]) {
+// An address typed on its own, up to the next space, quote or angle bracket.
+const ADDRESS = /\bhttps?:\/\/[^\s<>"“”«»]+/gi;
+const ADDRESS_OR_BOLD = new RegExp(`(${ADDRESS.source})|${BOLD.source}`, "gi");
+
+// The address without the punctuation of the sentence around it. A closing bracket
+// is dropped only when the address never opened it: "(https://a.org/b)" loses it,
+// "https://a.org/b(1)" does not.
+function trimAddress(address: string) {
+    let end = address.length;
+    while (end > 0) {
+        const last = address[end - 1];
+        const kept = address.slice(0, end);
+        const unopened =
+            (last === ")" && kept.split(")").length > kept.split("(").length) ||
+            (last === "]" && kept.split("]").length > kept.split("[").length);
+        if (!unopened && !/[.,;:!?…'’*]/.test(last)) break;
+        end -= 1;
+    }
+    return address.slice(0, end);
+}
+
+function pushAddress(typed: string, around: "text" | "bold", out: Inline[]) {
+    const address = trimAddress(typed);
+    if (safeHref(address) == null) {
+        out.push({ type: around, text: typed });
+        return;
+    }
+    out.push({ type: "link", text: address, href: address });
+    if (address.length < typed.length) out.push({ type: around, text: typed.slice(address.length) });
+}
+
+// A bold stretch, with any address in it as a link of its own.
+function pushBold(text: string, out: Inline[]) {
     let from = 0;
-    for (const match of text.matchAll(BOLD)) {
+    for (const match of text.matchAll(ADDRESS)) {
+        if (match.index > from) out.push({ type: "bold", text: text.slice(from, match.index) });
+        pushAddress(match[0], "bold", out);
+        from = match.index + match[0].length;
+    }
+    if (from < text.length) out.push({ type: "bold", text: text.slice(from) });
+}
+
+// Whichever starts first wins, so an asterisk inside an address is not read as bold.
+function splitText(text: string, out: Inline[]) {
+    let from = 0;
+    for (const match of text.matchAll(ADDRESS_OR_BOLD)) {
         if (match.index > from) out.push({ type: "text", text: text.slice(from, match.index) });
-        out.push({ type: "bold", text: match[1] ?? match[2] });
+        if (match[1] != null) pushAddress(match[1], "text", out);
+        else pushBold(match[2] ?? match[3], out);
         from = match.index + match[0].length;
     }
     if (from < text.length) out.push({ type: "text", text: text.slice(from) });
@@ -120,13 +170,13 @@ export function parseInline(text: string): Inline[] {
     let from = 0;
 
     for (const match of text.matchAll(LINK)) {
-        splitBold(text.slice(from, match.index), pieces);
+        splitText(text.slice(from, match.index), pieces);
         const label = stripBold(match[1]);
         const href = safeHref(match[2]);
         pieces.push(href == null ? { type: "text", text: label } : { type: "link", text: label, href });
         from = match.index + match[0].length;
     }
-    splitBold(text.slice(from), pieces);
+    splitText(text.slice(from), pieces);
 
     // Neighbouring plain stretches become one.
     return pieces.reduce<Inline[]>((merged, piece) => {

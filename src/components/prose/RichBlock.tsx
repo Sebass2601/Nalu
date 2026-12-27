@@ -16,7 +16,7 @@ export function RichInline({ text }: { text: string }) {
         }
         if (piece.type === "link") {
             const className =
-                "font-medium text-gold underline decoration-gold/50 underline-offset-4 transition-colors hover:text-gold-bright hover:decoration-gold-bright";
+                "font-medium break-words text-gold underline decoration-gold/50 underline-offset-4 transition-colors hover:text-gold-bright hover:decoration-gold-bright";
             const course = isCourseHref(piece.href) ? "" : undefined;
             if (piece.href.startsWith("/")) {
                 return (
@@ -63,8 +63,12 @@ export function RichBlock({ block, className }: { block: Block; className?: stri
         }
         case "list": {
             const List = block.ordered ? "ol" : "ul";
+            // Room for the longest number, which would otherwise be cut off at the left.
+            const digits = String((block.start ?? 1) + block.items.length - 1).length;
             return (
                 <List
+                    start={block.start}
+                    style={block.ordered && digits > 1 ? { paddingLeft: `calc(${digits}ch + 1rem)` } : undefined}
                     className={cn(
                         "flex flex-col gap-1.5 overflow-hidden pl-6 marker:text-gold/80",
                         block.ordered ? "list-decimal" : "list-disc",
