@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MOBILE_PORTRAIT_QUERY, useMediaQuery } from "./PhoneOrDesktop";
@@ -9,7 +10,9 @@ import {
     arrival,
     coverPoint,
     type Direction,
+    orderFrom,
     type Phase,
+    rememberedIndex,
     revealAmount,
     rubberBand,
     stepFor,
@@ -51,9 +54,33 @@ const WAKE_SETTLE_MS = 300;
 const REVIVE_TIMEOUT_MS = 8000;
 // Longest wait for a downloaded video to report its size and length.
 const METADATA_TIMEOUT_MS = 5000;
-// The videos the page waits for before it opens. The rest download one at a time
-// behind them, in the order they are reached.
+// The videos the page waits for before it opens: the one it opens on and those after
+// it. The rest download one at a time behind them, in the order they are reached.
 const OPENING_VIDEOS = 4;
+// Longest the page stays under its curtain waiting for the opening videos. Past it, it
+// opens with a still picture in place of each one that is not here yet.
+const OPENING_TIMEOUT_MS = 12_000;
+// The same for a video the visitor has moved on to before it arrived.
+const HOLD_TIMEOUT_MS = 5000;
+
+// Which video the visitor was last on, per list of videos. sessionStorage, as with the swipe
+// hint: it lasts through other sections, other sites and reloads, until the tab is
+// closed. A new visit opens on the castle, which is what introduces the school.
+const LAST_VIDEO = "nalu:scroll-video-last";
+
+function recallVideo(sourceKey: string, count: number) {
+    try {
+        return rememberedIndex(sessionStorage.getItem(`${LAST_VIDEO}:${sourceKey}`), count);
+    } catch {
+        return 0;
+    }
+}
+
+function rememberVideo(sourceKey: string, index: number) {
+    try {
+        sessionStorage.setItem(`${LAST_VIDEO}:${sourceKey}`, String(index));
+    } catch {}
+}
 
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
@@ -216,12 +243,16 @@ export type ScrollOverlay = {
     revealAt: number;
     /** Size multiplier. */
     scale?: number;
+    /** Fades away as its video starts playing. Over a video standing still, or its still picture, it stays. */
+    leavesOnPlay?: boolean;
     node: ReactNode;
 };
 
 export type ScrollScene = {
     /** MP4 file. Prepare it with `pnpm video:encode-scroll`. */
     src: string;
+    /** Its first frame, shown in its place if it fails or takes too long. Made by the same command. */
+    still: string;
     overlays?: ScrollOverlay[];
 };
 
@@ -240,12 +271,21 @@ type Props = {
  * Every room plays from its start on arriving and stays on its last frame. Forward
  * from the last room leads back to the castle.
  *
+ * Leaving and coming back finds the page on the video it was left on, from its
+ * start: a room plays again, the castle stands still.
+ *
+ * A video that fails or takes too long is stood in for by its first frame, and
+ * everything else goes on as usual: the still counts as a video that has already
+ * ended. If the video turns up later it takes its place, unnoticed, since it is
+ * parked on that same frame.
+ *
  * Named for the scroll that drove it at first; the rules now live in
  * `scrollVideoTimeline`.
  */
 export function ScrollVideo({ scenes, debug = false }: Props) {
     const stageRef = useRef<HTMLDivElement>(null);
     const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
+    const stillRefs = useRef<(HTMLImageElement | null)[]>([]);
     const overlayRefs = useRef<(HTMLDivElement | null)[]>([]);
     const sources = scenes.map(scene => scene.src);
     const overlays = scenes.flatMap((scene, sceneIndex) =>
@@ -260,6 +300,10 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
     // same list for the drawing loop, which reads it every frame without rendering.
     const [primed, setPrimed] = useState<boolean[]>([]);
     const primedRef = useRef<boolean[]>([]);
+    // Which videos the page has stopped waiting for: their stills stand in until they
+    // are primed, if they ever are. Also kept twice, for the same reason.
+    const [standIns, setStandIns] = useState<boolean[]>([]);
+    const standInsRef = useRef<boolean[]>([]);
     // A video the visitor moved on to before it arrived. The transition waits in its
     // solid blue under a curtain until it is ready, then carries on into it.
     const [hold, setHold] = useState<{ index: number; id: number } | null>(null);
@@ -270,7 +314,6 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
     const [current, setCurrent] = useState(0);
     // Whether the visitor has swiped or pressed an arrow yet, which retires the hint.
     const [moved, setMoved] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     // Counts returns to the page after it was hidden. Each one starts the videos over
     // in brand-new <video> elements, since a phone can leave the old ones stuck.
     const [session, setSession] = useState(0);
@@ -278,12 +321,27 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
     const urlsRef = useRef<string[]>([]);
     // Starts the videos over in new elements; set while they are ready.
     const restartRef = useRef<((why: string) => void) | null>(null);
+    // Draws the stage again; set while the videos are ready.
+    const wakeRef = useRef<(() => void) | null>(null);
     const logRef = useRef<HTMLDivElement>(null);
     const log = useEventLog(debug, logRef);
     const sourceKey = sources.join("|");
-    const opening = Math.min(OPENING_VIDEOS, sources.length);
-    // The page opens once the opening videos are in place, not all of them.
-    const ready = opening > 0 && Array.from({ length: opening }, (_, i) => primed[i] === true).every(Boolean);
+    const showable = (i: number) => primed[i] === true || standIns[i] === true;
+    // The videos the page opens with, by index; null until it is seen on a phone. After
+    // a restart, only those already in memory.
+    const [awaited, setAwaited] = useState<number[] | null>(null);
+    const started = awaited != null;
+    // The page opens once those (or their stills) are in place, not all of them.
+    const ready = awaited != null && sources.length > 0 && awaited.every(showable);
+
+    const standInFor = useCallback(
+        (indexes: number[], why: string) => {
+            log(`stills for ${indexes.map(i => `v${i + 1}`).join(" ")} (${why})`);
+            for (const i of indexes) standInsRef.current[i] = true;
+            setStandIns([...standInsRef.current]);
+        },
+        [log, setStandIns],
+    );
 
     // A reload opens at the top, not wherever the browser last left the page.
     useEffect(() => {
@@ -298,13 +356,14 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
     // Nothing downloads until the page is seen on a phone held upright. Latched, so
     // turning the phone sideways mid-download does not throw away what has arrived.
     const isMobilePortrait = useMediaQuery(MOBILE_PORTRAIT_QUERY);
-    const [started, setStarted] = useState(false);
-    if (isMobilePortrait && !started) setStarted(true);
+    if (isMobilePortrait && !started) {
+        setAwaited(orderFrom(recallVideo(sourceKey, sources.length), sources.length).slice(0, OPENING_VIDEOS));
+    }
 
     // Each file is downloaded whole into memory before it is shown, so it starts at
     // once and never stalls to buffer (see `download`).
-    // The opening videos download together; the rest follow one at a time, in order,
-    // so the next one the visitor reaches is always the one arriving first. Leaving
+    // The opening videos download together, starting with the one the page opens on;
+    // the rest follow one at a time, in order, so the next one the visitor reaches is always the one arriving first. Leaving
     // the page stops only the listening: a download under way carries on, and is
     // waiting on the way back.
     useEffect(() => {
@@ -327,19 +386,24 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             urlsRef.current[i] = url;
             setFetched(n => n + 1);
         }
+        // One that fails leaves its still in its place, and the rest carry on.
+        const bring = (src: string, i: number) =>
+            fetchInto(src, i).catch((e: Error) => {
+                if (!cancelled) standInFor([i], `download failed: ${e.message}`);
+            });
 
         const startedAt = performance.now();
         const elapsed = () => `${Math.round(performance.now() - startedAt)} ms`;
         (async () => {
-            await Promise.all(sources.slice(0, opening).map((src, i) => fetchInto(src, i)));
-            log(`opening videos in ${elapsed()}`);
-            for (let i = opening; i < sources.length && !cancelled; i++) await fetchInto(sources[i], i);
-            log(`all videos in ${elapsed()}`);
-        })().catch((e: Error) => {
-            if (cancelled) return;
-            log(`download failed: ${e.message}`);
-            setError(e.message);
-        });
+            const order = orderFrom(recallVideo(sourceKey, sources.length), sources.length);
+            await Promise.all(order.slice(0, OPENING_VIDEOS).map(i => bring(sources[i], i)));
+            log(`opening videos done in ${elapsed()}`);
+            for (const i of order.slice(OPENING_VIDEOS)) {
+                if (cancelled) return;
+                await bring(sources[i], i);
+            }
+            log(`all videos done in ${elapsed()}`);
+        })();
 
         return () => {
             cancelled = true;
@@ -348,6 +412,20 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
         // `sourceKey` stands in for `sources`, whose identity may change each render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sourceKey, started]);
+
+    // The wait has a limit, both for the opening videos and for one the visitor moved
+    // on to. Reaching it means a slow connection, so none of the others is waited for
+    // either. The downloads carry on behind the stills.
+    const waitLimit =
+        started && !ready ? OPENING_TIMEOUT_MS : hold && !showable(hold.index) ? HOLD_TIMEOUT_MS : null;
+    useEffect(() => {
+        if (waitLimit == null) return;
+        const timer = setTimeout(
+            () => standInFor(Array.from({ length: sources.length }, (_, i) => i), "took too long"),
+            waitLimit,
+        );
+        return () => clearTimeout(timer);
+    }, [waitLimit, sources.length, standInFor]);
 
     // Every downloaded video goes into its element as soon as both exist: when its
     // download finishes, and again into the new elements after a restart.
@@ -371,15 +449,16 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                         window.location.reload();
                         return;
                     }
-                    log(`load failed: ${e.message}`);
-                    setError(e.message);
+                    // Forgotten, so a restart does not wait for it again.
+                    urlsRef.current[i] = "";
+                    standInFor([i], `load failed: ${e.message}`);
                 },
             );
         });
-    }, [fetched, session, log]);
+    }, [fetched, session, log, standInFor]);
 
     // Turning the screen off, switching apps or coming back with the back button
-    // all start the page over at the first video. Phones suspend video while the
+    // all start the video on screen over. Phones suspend video while the
     // page is hidden and do not reliably bring it back, so the old elements are
     // emptied and replaced, and the copies already in memory are loaded into new
     // ones under the curtain. Nothing is downloaded again.
@@ -398,6 +477,17 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             }
             primedRef.current = [];
             setPrimed([]);
+            // Those already in memory come back as videos; the rest keep their stills.
+            standInsRef.current = standInsRef.current.map((standsIn, i) => standsIn && !urlsRef.current[i]);
+            setStandIns([...standInsRef.current]);
+            // Nothing still downloading is waited for here: if it is the one on screen,
+            // it is held for like any other the visitor reaches too soon.
+            const count = videoRefs.current.length;
+            setAwaited(
+                orderFrom(recallVideo(sourceKey, count), count)
+                    .slice(0, OPENING_VIDEOS)
+                    .filter(i => urlsRef.current[i]),
+            );
             holdRef.current = null;
             setHold(null);
             setSession(n => n + 1);
@@ -430,7 +520,8 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             document.removeEventListener("visibilitychange", onVisibilityChange);
             window.removeEventListener("pageshow", onPageShow);
         };
-    }, [ready, log]);
+        // `session` too: with stills standing in, a restart can leave `ready` true.
+    }, [ready, session, sourceKey, log]);
 
     // A restart that has not brought the opening videos back in time reloads the page.
     useEffect(() => {
@@ -460,9 +551,12 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
         const videos = videoRefs.current.filter((v): v is HTMLVideoElement => v != null);
         if (!stage || videos.length === 0) return;
         const count = videos.length;
+        const isShowable = (i: number) => primedRef.current[i] === true || standInsRef.current[i] === true;
 
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        let phase: Phase = { kind: "still", index: 0 };
+        // Where the visitor left off, or the castle.
+        const start = recallVideo(sourceKey, count);
+        let phase: Phase = { kind: "still", index: start };
         // Arrived at a video that has not downloaded yet: it waits under the curtain.
         let waitingFor: number | null = null;
         // How far the video on screen is pulled sideways, and the neighbour coming in.
@@ -487,9 +581,8 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
         let restricted = false;
         let frame = 0;
 
-        // Every time the videos become ready, they start from the castle, standing still:
-        // also on the way back from another section, where they may have been left
-        // anywhere.
+        // Every time the videos become ready, they are all on their first frame: also on
+        // the way back from another section, where they may have been left anywhere.
         window.scrollTo({ top: 0, behavior: "instant" });
         videos.forEach((video, i) => {
             if (!primedRef.current[i] || video.seeking) return;
@@ -505,6 +598,9 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             allowed.add(video);
             wanted.delete(video);
             video.play().catch(() => {
+                // An earlier play, cut short by a pause, that has since been asked for
+                // again: news of it arrives late, and must not stop the new one.
+                if (!video.paused) return;
                 // Refused, as in Low Power Mode outside a gesture: it waits on its frame,
                 // and the next arrow plays it from inside the gesture.
                 restricted = true;
@@ -528,12 +624,32 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
         const enter = (next: Phase) => {
             phase = next;
             setCurrent(next.index);
+            rememberVideo(sourceKey, next.index);
             log(`${next.kind} v${next.index + 1}`);
             const video = videos[next.index];
+            if (next.kind === "playing" && !primedRef.current[next.index]) {
+                // A still has nothing to play: straight to what follows the end.
+                const step = afterVideoEnds(next, count);
+                if (step.kind === "slide") slideTo(step.to, "next", AUTO_SLIDE_MS);
+                else if (step.kind === "phase") enter(step.phase);
+                return;
+            }
             if (next.kind === "playing") {
                 if (video.currentTime > 0.05 && video.ended) seekTo(video, FIRST_FRAME);
                 play(video);
             } else stop(video);
+            wake();
+        };
+
+        // On a video that is not here yet: waits for it under the curtain.
+        const holdFor = (index: number) => {
+            waitingFor = index;
+            phase = { kind: "still", index };
+            setCurrent(index);
+            rememberVideo(sourceKey, index);
+            holdRef.current = index;
+            log(`v${index + 1} not here yet, holding`);
+            setHold({ index, id: performance.now() });
             wake();
         };
 
@@ -546,17 +662,8 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                 stop(videos[from]);
                 park(from);
             }
-            if (!primedRef.current[index]) {
-                waitingFor = index;
-                phase = { kind: "still", index };
-                setCurrent(index);
-                holdRef.current = index;
-                log(`v${index + 1} not here yet, holding`);
-                setHold({ index, id: performance.now() });
-                wake();
-                return;
-            }
-            enter(arrival(index));
+            if (isShowable(index)) enter(arrival(index));
+            else holdFor(index);
         };
 
         const animate = (to: number, duration: number, done: () => void) => {
@@ -619,7 +726,7 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             }
 
             if (waitingFor != null) {
-                if (primedRef.current[waitingFor]) {
+                if (isShowable(waitingFor)) {
                     const index = waitingFor;
                     waitingFor = null;
                     holdRef.current = null;
@@ -648,14 +755,20 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                 return null;
             };
 
-            videos.forEach((video, i) => {
-                const x = primedRef.current[i] ? placeOf(i) : null;
+            const place = (element: HTMLElement | null, x: number | null) => {
+                if (!element) return;
                 if (x == null || Math.abs(x) >= step) {
-                    video.style.visibility = "hidden";
+                    element.style.visibility = "hidden";
                     return;
                 }
-                video.style.visibility = "visible";
-                video.style.transform = `translate3d(${x}px, 0, 0)`;
+                element.style.visibility = "visible";
+                element.style.transform = `translate3d(${x}px, 0, 0)`;
+            };
+            videos.forEach((video, i) => {
+                const x = isShowable(i) ? placeOf(i) : null;
+                // The still lies under its video, and shows when there is none.
+                place(stillRefs.current[i], x);
+                place(video, primedRef.current[i] ? x : null);
             });
 
             const stageSize = { width: stage.clientWidth, height: stage.clientHeight };
@@ -663,9 +776,14 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                 const element = overlayRefs.current[i];
                 const video = videos[overlay.sceneIndex];
                 if (!element || !video) return;
-                const x = primedRef.current[overlay.sceneIndex] ? placeOf(overlay.sceneIndex) : null;
+                // Compared, as a video not here yet has no entry at all, and `toggleAttribute`
+                // takes undefined as "flip it".
+                const isPrimed = primedRef.current[overlay.sceneIndex] === true;
+                const x = isShowable(overlay.sceneIndex) ? placeOf(overlay.sceneIndex) : null;
 
-                const amount = x == null ? 0 : revealAmount(playhead(video), overlay.revealAt, REVEAL_SPAN);
+                // Over a still, everything is there: it counts as a video already seen.
+                const seen = isPrimed ? playhead(video) : 1;
+                const amount = x == null ? 0 : revealAmount(seen, overlay.revealAt, REVEAL_SPAN);
                 element.style.visibility = amount > 0 ? "visible" : "hidden";
                 if (amount === 0 || x == null) return;
 
@@ -673,7 +791,14 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                 // but never under the navbar or off the bottom; carried along by a slide.
                 const scale = overlay.scale ?? 1;
                 const halfHeight = (element.offsetHeight * scale) / 2;
-                const spot = coverPoint(overlay, { width: video.videoWidth, height: video.videoHeight }, stageSize);
+                const still = stillRefs.current[overlay.sceneIndex];
+                const frameSize = isPrimed
+                    ? { width: video.videoWidth, height: video.videoHeight }
+                    : still && still.naturalWidth > 0
+                      ? { width: still.naturalWidth, height: still.naturalHeight }
+                      : // Not even the still has arrived: placed by the screen alone.
+                        stageSize;
+                const spot = coverPoint(overlay, frameSize, stageSize);
                 const top = Math.min(
                     Math.max(spot.top, SAFE_TOP + halfHeight),
                     stageSize.height - SAFE_BOTTOM - halfHeight,
@@ -683,6 +808,14 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                 element.style.transform =
                     `translate(${spot.left + x}px, ${top}px) translate(-50%, -50%) ` +
                     `translateY(${rise}px) scale(${scale})`;
+                if (overlay.leavesOnPlay) {
+                    // Still gone once the video has ended and is sliding away: by then it
+                    // reports itself paused, as one whose play was refused does, but the
+                    // refused one never left its first frame.
+                    const started = !video.paused || video.currentTime > DRIFT_TOLERANCE;
+                    const playing = phase.kind === "playing" && phase.index === overlay.sceneIndex;
+                    element.toggleAttribute("data-gone", isPrimed && playing && started);
+                }
                 // Only pressable once it is clearly there, and not mid-move.
                 element.style.pointerEvents = amount > 0.6 && offset === 0 ? "auto" : "none";
             });
@@ -817,7 +950,9 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             });
         }, WATCHDOG_MS);
 
-        enter(phase);
+        wakeRef.current = wake;
+        if (isShowable(start)) enter(arrival(start));
+        else holdFor(start);
         stage.addEventListener("pointerdown", onPointerDown);
         stage.addEventListener("pointermove", onPointerMove);
         stage.addEventListener("pointerup", onPointerUp);
@@ -826,6 +961,7 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
         window.addEventListener("resize", wake);
         return () => {
             goRef.current = null;
+            wakeRef.current = null;
             clearInterval(watchdog);
             stage.removeEventListener("pointerdown", onPointerDown);
             stage.removeEventListener("pointermove", onPointerMove);
@@ -842,27 +978,29 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
             });
         };
         // `overlays` is rebuilt each render from `scenes`, which only change with `sourceKey`.
+        // `session` is here because a restart brings new elements, and with stills
+        // standing in `ready` can stay true through it.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ready, debug, sourceKey, log]);
+    }, [ready, session, debug, sourceKey, log]);
 
     return (
         <>
             <ScrollVideoCurtain
                 // A fresh curtain for each restart, over the videos while they come back.
                 key={session}
-                ready={ready || error != null}
+                ready={ready}
                 progress={
                     session > 0
                         ? 1
-                        : Array.from({ length: opening }, (_, i) => loaded[i] ?? 0).reduce((a, b) => a + b, 0) /
-                          Math.max(1, opening)
+                        : (awaited ?? []).reduce((sum, i) => sum + (loaded[i] ?? 0), 0) /
+                          Math.max(1, awaited?.length ?? 0)
                 }
                 active={isMobilePortrait}
             />
             {hold && (
                 <ScrollVideoCurtain
                     key={`hold-${hold.id}`}
-                    ready={primed[hold.index] === true || error != null}
+                    ready={showable(hold.index)}
                     progress={loaded[hold.index] ?? 0}
                     active={isMobilePortrait}
                     fadeIn
@@ -878,6 +1016,29 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                     // The blue between the videos as they slide: the site's navy, lifted toward the centre.
                     style={{ background: "radial-gradient(ellipse at center, #16294a 0%, #0a1628 70%)" }}
                 >
+                    {/* Fetched with the first videos, not once one fails: by then the
+                        connection may be gone. Together they weigh a sixth of one video. */}
+                    {started &&
+                        scenes.map((scene, i) => (
+                            <Image
+                                key={scene.still}
+                                ref={el => {
+                                    stillRefs.current[i] = el;
+                                }}
+                                src={scene.still}
+                                alt=""
+                                fill
+                                unoptimized
+                                loading="eager"
+                                fetchPriority="high"
+                                draggable={false}
+                                // Overlays are placed by its size, known only now.
+                                onLoad={() => wakeRef.current?.()}
+                                className="object-cover will-change-transform"
+                                style={{ visibility: i === 0 ? "visible" : "hidden" }}
+                            />
+                        ))}
+
                     {sources.map((src, i) => (
                         <video
                             key={`${src}#${session}`}
@@ -894,7 +1055,8 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                         />
                     ))}
 
-                    <ScrollDownHint ready={ready} dismissed={moved} />
+                    {/* Whoever comes back to a room has swiped already. */}
+                    <ScrollDownHint ready={ready} dismissed={moved || current > 0} />
 
                     {overlays.map((overlay, i) => (
                         <div
@@ -902,10 +1064,17 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                             ref={el => {
                                 overlayRefs.current[i] = el;
                             }}
-                            className="absolute top-0 left-0 will-change-[opacity,transform]"
+                            className="group/overlay absolute top-0 left-0 will-change-[opacity,transform]"
                             style={{ visibility: "hidden", pointerEvents: "none" }}
                         >
-                            {overlay.node}
+                            {overlay.leavesOnPlay ? (
+                                // Its own element: the one around it is placed anew every frame.
+                                <div className="transition-[opacity,translate] duration-700 ease-out group-data-gone/overlay:-translate-y-6 group-data-gone/overlay:opacity-0 motion-reduce:transition-none">
+                                    {overlay.node}
+                                </div>
+                            ) : (
+                                overlay.node
+                            )}
                         </div>
                     ))}
 
@@ -919,12 +1088,6 @@ export function ScrollVideo({ scenes, debug = false }: Props) {
                             <SlideArrow direction="next" onPress={() => goRef.current?.("next")} />
                             <PageDots count={sources.length} current={current} />
                         </>
-                    )}
-
-                    {error && (
-                        <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-                            <p className="text-lg tracking-widest text-gold uppercase">No se pudo cargar: {error}</p>
-                        </div>
                     )}
 
                     {debug && (

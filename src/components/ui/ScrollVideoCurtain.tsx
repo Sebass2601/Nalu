@@ -12,8 +12,8 @@ const MIN_VISIBLE_MS = 300;
  * `ScrollVideo` until the videos it waits for are downloaded and decodable: the
  * opening ones when the page loads, or one the visitor has moved on to.
  *
- * Unlike `ParallaxCurtain` it has no 8-second backstop: it waits as long as the
- * downloads take, and leaves early only when `ready` is set because one failed.
+ * It keeps no time of its own: `ScrollVideo` limits the wait, and sets `ready` with
+ * still pictures in place of the videos that failed or took too long.
  */
 export function ScrollVideoCurtain({
     ready,

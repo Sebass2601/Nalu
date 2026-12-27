@@ -19,6 +19,20 @@ export function neighbor(index: number, direction: Direction, count: number): nu
     return index > 0 ? index - 1 : null;
 }
 
+/**
+ * The video to open on, from what was noted down on the last visit: the castle when
+ * nothing was, or when it names a video the page no longer has.
+ */
+export function rememberedIndex(stored: string | null, count: number) {
+    const index = stored == null || stored.trim() === "" ? Number.NaN : Number(stored);
+    return Number.isInteger(index) && index >= 0 && index < count ? index : 0;
+}
+
+/** Every video in the order it is reached going forward from `start`, round to the one before it. */
+export function orderFrom(start: number, count: number) {
+    return Array.from({ length: count }, (_, i) => (start + i) % count);
+}
+
 /** How a video is found on arriving at it: a room plays from its start, the castle stands still. */
 export function arrival(index: number): Phase {
     return index === 0 ? { kind: "still", index } : { kind: "playing", index };

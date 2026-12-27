@@ -4,6 +4,8 @@ import {
     arrival,
     coverPoint,
     neighbor,
+    orderFrom,
+    rememberedIndex,
     revealAmount,
     rubberBand,
     stepFor,
@@ -35,6 +37,27 @@ describe("arrival", () => {
     test("a room plays from its start; the castle stands still", () => {
         expect(arrival(5)).toEqual(playing(5));
         expect(arrival(0)).toEqual(still(0));
+    });
+});
+
+describe("rememberedIndex", () => {
+    test("opens on the video noted down", () => {
+        expect(rememberedIndex("5", 8)).toBe(5);
+        expect(rememberedIndex("0", 8)).toBe(0);
+    });
+
+    test("opens on the castle when there is no note, or it makes no sense", () => {
+        for (const stored of [null, "", " ", "8", "-1", "2.5", "NaN", "tres"]) {
+            expect(rememberedIndex(stored, 8)).toBe(0);
+        }
+    });
+});
+
+describe("orderFrom", () => {
+    test("starts at the video on screen and goes round", () => {
+        expect(orderFrom(0, 4)).toEqual([0, 1, 2, 3]);
+        expect(orderFrom(6, 8)).toEqual([6, 7, 0, 1, 2, 3, 4, 5]);
+        expect(orderFrom(0, 0)).toEqual([]);
     });
 });
 
