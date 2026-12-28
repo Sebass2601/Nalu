@@ -23,7 +23,7 @@ const ROOMS = [
     // El Observatorio de los Oráculos
     { video: "/castle-videos/video-2.mp4", categoryId: "985005ee-cc3d-4307-9227-09bf83efea05", button: { x: 0.5, y: 0.74 } },
     // El Salón de las Inteligencias Mágicas
-    { video: "/castle-videos/video-3.mp4", categoryId: "4fbb2ff0-e395-4ac8-bc41-45fc78a042e9", button: { x: 0.36, y: 0.78 } },
+    { video: "/castle-videos/video-3.mp4", categoryId: "4fbb2ff0-e395-4ac8-bc41-45fc78a042e9", button: { x: 0.5, y: 0.82 } },
     // La Torre del Tiempo
     { video: "/castle-videos/video-4.mp4", categoryId: "910db7e6-b0f7-4148-9f03-e02dca7286d7", button: { x: 0.5, y: 0.8 } },
     // La Biblioteca de los Números

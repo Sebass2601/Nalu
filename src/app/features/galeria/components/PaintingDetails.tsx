@@ -41,9 +41,14 @@ export function PaintingDetails({
                     size="sm"
                     // Out of the Tab order while its painting is out of sight.
                     tabIndex={isCurrent ? 0 : -1}
-                    aria-label={`Ver detalles de ${cuadro.title}`}
+                    aria-label={`Conoce los cuentos que habitan los lienzos: ${cuadro.title}`}
                 >
-                    Ver detalles
+                    {/* Two lines, and closer set on a phone, so it stays clear of the
+                        round menu button in the corner. */}
+                    <span className="block max-sm:text-[13px] max-sm:tracking-normal">
+                        Conoce los cuentos{" "}
+                        <span className="block">que habitan los lienzos</span>
+                    </span>
                 </PlaqueButton>
             </DialogTrigger>
 
