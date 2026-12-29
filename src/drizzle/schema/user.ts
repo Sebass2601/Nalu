@@ -1,9 +1,11 @@
 import {
+  boolean,
   pgEnum,
   pgTable,
   timestamp,
   text,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, id, updatedAt } from "../schemaHelpers";
 import { relations, sql } from "drizzle-orm";
@@ -23,6 +25,12 @@ export const UserTable = pgTable("users", {
   password: text(),
   image: text(),
   emailVerified: timestamp({ withTimezone: true }),
+  // Null until the terms are ticked, which a new Google account does on /bienvenida.
+  termsAcceptedAt: timestamp({ withTimezone: true }),
+  // Whether new blog articles are mailed to this person.
+  blogEmails: boolean().notNull().default(false),
+  // Names the account in the unsubscribe link of those emails, and does nothing else.
+  blogEmailsToken: uuid().notNull().unique().defaultRandom(),
   deletedAt: timestamp({ withTimezone: true }),
   createdAt,
   updatedAt,

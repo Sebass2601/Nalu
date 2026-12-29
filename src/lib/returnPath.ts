@@ -45,3 +45,19 @@ export function safeReturnPath(
 
     return raw;
 }
+
+
+// The same rule for the `callbackUrl` Auth.js adds to its own redirects, which is
+// a full address on this site rather than a path.
+export function safeCallbackPath(
+    raw: string | string[] | null | undefined,
+    siteUrl: string | undefined
+): string {
+    if (typeof raw !== "string" || siteUrl == null || !URL.canParse(raw)) {
+        return safeReturnPath(raw);
+    }
+
+    const url = new URL(raw);
+    if (url.origin !== new URL(siteUrl).origin) return HOME;
+    return safeReturnPath(url.pathname + url.search);
+}

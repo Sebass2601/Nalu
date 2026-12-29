@@ -37,6 +37,7 @@ from it.
    ```env
    AUTH_URL=https://naluescuela.com
    RESEND_API_KEY=re_...
+   RESEND_BROADCAST_API_KEY=re_...
    AUTH_GOOGLE_ID=...
    AUTH_GOOGLE_SECRET=...
    UPLOADTHING_TOKEN=...
@@ -84,6 +85,15 @@ These values are never exposed to browsers: Next.js only embeds
   fails, logged as `[password-reset] could not send: RESEND_API_KEY is not
   set`. The visitor is still told to check their inbox, so verify after
   deploying by requesting a reset for your own account.
+
+- **Resend** (blog emails): `RESEND_BROADCAST_API_KEY` is a second key, with
+  *full access*, because managing contacts and creating broadcasts is not open to
+  a *sending access* key. The contact list ("Blog de Nalu") and its property are
+  created on the first send; nothing needs setting up by hand. The free plan covers
+  1,000 contacts, apart from the 100 emails a day of the other key.
+
+  Without it articles are still published, only not mailed: the log says
+  `[blog-email] not sent`, and the article's admin page offers to send it later.
 
 - **Google OAuth**: add `https://naluescuela.com` to the authorized origins
   and `https://naluescuela.com/api/auth/callback/google` to the authorized

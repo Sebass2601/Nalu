@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useForgetOnLeave } from "@/components/ui/useForgetOnLeave";
+import { ConsentCheckboxes } from "@/app/features/blogEmails/components/ConsentCheckboxes";
 import { signUp } from "./actions";
 
 export default function SignUpForm({ next }: { next: string }) {
@@ -86,6 +87,11 @@ export default function SignUpForm({ next }: { next: string }) {
                     </ul>
                 )}
             </div>
+
+            <ConsentCheckboxes
+                termsError={state?.fieldErrors?.terms?.[0]}
+                blogEmails={state?.blogEmails}
+            />
 
             <button
                 type="submit"

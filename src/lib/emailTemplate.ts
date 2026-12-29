@@ -32,28 +32,37 @@ export function actionEmail({ name, lines, buttonLabel, link, notes }: ActionEma
     const body = "font-size:16px;line-height:1.5;margin:0 0 16px;";
     const small = "font-size:14px;line-height:1.5;color:#4a5263;margin:0 0 12px;";
 
-    const html = `<!DOCTYPE html>
-<html lang="es">
-<body style="margin:0;padding:24px;background:#f4f1ea;font-family:Georgia,'Times New Roman',serif;color:#1d2433;">
-  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e3dccb;">
+    const html = emailShell(`
     ${paragraph(`Hola, ${escapeHtml(name)}:`, body)}
     ${lines.map(line => paragraph(escapeHtml(line), body)).join("\n    ")}
-    <p style="text-align:center;margin:8px 0 24px;">
-      <a href="${escapeHtml(link)}"
-         style="display:inline-block;background:#face49;color:#0a1628;text-decoration:none;font-weight:bold;letter-spacing:1px;padding:12px 24px;border-radius:6px;">
-        ${escapeHtml(buttonLabel)}
-      </a>
-    </p>
+    ${emailButton(buttonLabel, link)}
     ${notes.map(note => paragraph(escapeHtml(note), small)).join("\n    ")}
     ${paragraph(
         `Si el botón no funciona, copia esta dirección en tu navegador:<br><span style="word-break:break-all;">${escapeHtml(link)}</span>`,
         small
-    )}
-  </div>
-</body>
-</html>`;
+    )}`);
 
     return { html, text };
+}
+
+// The page every email is drawn on: a white card on cream. `below` goes under the card.
+export function emailShell(card: string, below = "") {
+    return `<!DOCTYPE html>
+<html lang="es">
+<body style="margin:0;padding:24px;background:#f4f1ea;font-family:Georgia,'Times New Roman',serif;color:#1d2433;">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px;border:1px solid #e3dccb;">${card}
+  </div>${below}
+</body>
+</html>`;
+}
+
+export function emailButton(label: string, link: string) {
+    return `<p style="text-align:center;margin:8px 0 24px;">
+      <a href="${escapeHtml(link)}"
+         style="display:inline-block;background:#face49;color:#0a1628;text-decoration:none;font-weight:bold;letter-spacing:1px;padding:12px 24px;border-radius:6px;">
+        ${escapeHtml(label)}
+      </a>
+    </p>`;
 }
 
 // Everything pasted into the HTML goes through here. The name above all: it is

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { safeReturnPath } from "./returnPath";
+import { safeCallbackPath, safeReturnPath } from "./returnPath";
 
 // Where sign-in sends someone afterwards, taken from a query parameter — which
 // means it is attacker-controlled and cannot be handed to `redirectTo` as it
@@ -79,5 +79,27 @@ describe("safeReturnPath", () => {
 
     test("the homepage itself is a legitimate answer", () => {
         expect(safeReturnPath("/")).toBe("/");
+    });
+});
+
+describe("safeCallbackPath", () => {
+    const site = "https://naluescuela.com";
+
+    test("an address on this site becomes its path", () => {
+        expect(safeCallbackPath(`${site}/blog/x?tab=2`, site)).toBe("/blog/x?tab=2");
+    });
+
+    test("an address on another site is refused", () => {
+        expect(safeCallbackPath("https://evil.example/blog/x", site)).toBe("/");
+    });
+
+    test("a plain path follows the usual rule", () => {
+        expect(safeCallbackPath("/courses", site)).toBe("/courses");
+        expect(safeCallbackPath("//evil.example", site)).toBe("/");
+        expect(safeCallbackPath(undefined, site)).toBe("/");
+    });
+
+    test("a path that turns external once unwrapped is refused", () => {
+        expect(safeCallbackPath(`${site}//evil.example`, site)).toBe("/");
     });
 });

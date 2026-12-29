@@ -57,6 +57,8 @@ export const AnnouncementTable = pgTable("announcements", {
     author: text().notNull().default("Nalu Escuela Holística"),
     // Set the first time the article is made public, and kept after that.
     publishedAt: timestamp({ withTimezone: true }),
+    // When the article was mailed to the blog's subscribers; null if it never was.
+    emailedAt: timestamp({ withTimezone: true }),
     categoryId: uuid().references(() => BlogCategoryTable.id, {
         onDelete: "set null",
     }),

@@ -52,6 +52,8 @@ async function ProfileDetails() {
             email={user.email}
             image={user.image}
             hasPassword={user.hasPassword}
+            blogEmails={user.blogEmails}
+            emailConfirmed={user.emailConfirmed}
         />
     );
 }

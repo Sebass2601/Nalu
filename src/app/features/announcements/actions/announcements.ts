@@ -14,6 +14,7 @@ import {
     updateAnnouncement as updateAnnouncementDB,
     deleteAnnouncement as deleteAnnouncementDB,
 } from "../db/announcements";
+import { mailOnFirstPublish } from "../../blogEmails/email/sendArticleEmail";
 import { getCurrentUser } from "../../users/actions/currentUser";
 
 const SLUG_TAKEN = {
@@ -33,6 +34,8 @@ export async function createAnnouncement(
 
     const announcement = await insertAnnouncement(data);
 
+    if (announcement.status === "public") await mailOnFirstPublish(announcement.id);
+
     redirect(`/admin/blog/${announcement.id}/edit`);
 }
 
@@ -51,9 +54,15 @@ export async function updateAnnouncement(
     // Another article's former address may be taken over; its current one may not.
     if ((await findSlugOwner(data.slug, id)) === "current") return SLUG_TAKEN;
 
-    await updateAnnouncementDB(id, data);
+    const { firstPublished } = await updateAnnouncementDB(id, data);
+    if (!firstPublished) return { error: false, message: "Artículo actualizado exitosamente." };
 
-    return { error: false, message: "Artículo actualizado exitosamente." };
+    return {
+        error: false,
+        message: (await mailOnFirstPublish(id))
+            ? "Artículo publicado. El correo a los suscriptores sale ahora."
+            : "Artículo publicado, pero el correo a los suscriptores no se envió.",
+    };
 }
 
 export async function deleteAnnouncement(id: string) {

@@ -14,13 +14,14 @@ import { pageMetadata } from "@/lib/pageMetadata";
 //   - payments taken by Hotmart, never by this site — the checkout action
 //   - access withdrawn on refund or chargeback — the Hotmart webhook
 //   - regional prices and dated promotions — userCountryHeader, promoOffer
+//   - blog emails, optional, sent through Resend — features/blogEmails
 //   - Google Analytics in production, behind a consent notice for visitors
 //     from Europe — components/analytics, lib/analytics
 //
 // Set like Sobre Nosotros: Cinzel for the headings, Geist (`font-sans`) for
 // everything read at length, on a reading measure of `max-w-3xl`.
 
-const LAST_UPDATED = "8 de noviembre de 2026";
+const LAST_UPDATED = "29 de diciembre de 2026";
 const CONTACT_EMAIL = "info@naluescuela.com";
 const WHATSAPP_URL = "https://wa.me/50769742717";
 const WHATSAPP_LABEL = "+507 6974-2717";
@@ -204,7 +205,17 @@ export default function TermsPage() {
                             <li>
                                 Tus compras y tu progreso en las lecciones.
                             </li>
+                            <li>
+                                Si quieres recibir los correos del blog.
+                            </li>
                         </List>
+                        <p>
+                            Los correos del blog avisan de cada artículo nuevo.
+                            Puedes activarlos o desactivarlos cuando quieras
+                            desde tu perfil, o con el enlace que lleva cada
+                            correo. Los enviamos con Resend, el servicio de
+                            correo que usamos, que para ello guarda tu dirección.
+                        </p>
                         <p>
                             Usamos dos tipos de cookies, pequeños archivos que
                             el sitio guarda en tu navegador:

@@ -70,6 +70,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     pages: {
         signIn: "/login",
         error: "/login",
+        // A brand-new Google account goes here first: Google's button has no room for
+        // the terms and blog checkboxes the sign-up form shows.
+        newUser: "/bienvenida",
     },
     events: {
         // Auth.js creates Google accounts with `emailVerified` left empty, even

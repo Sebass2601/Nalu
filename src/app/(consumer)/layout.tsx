@@ -12,6 +12,7 @@ import { SalonMenu } from "@/components/ui/SalonMenu";
 import { LegalFooter } from "@/components/ui/LegalFooter";
 import { SamhainAnnouncement } from "@/app/features/products/components/SamhainAnnouncement";
 import { VerifyEmailReminder } from "@/app/features/users/components/VerifyEmailReminder";
+import { TermsGate } from "@/app/features/blogEmails/components/TermsGate";
 import { AdminShortcut } from "@/app/features/users/components/AdminShortcut";
 
 
@@ -31,6 +32,10 @@ export default function ConsumerLayout({
             it floats over the page rather than taking room in it. */}
         <Suspense fallback={null}>
             <VerifyEmailReminder />
+        </Suspense>
+        {/* Sends a new Google account that skipped /bienvenida back to it. */}
+        <Suspense fallback={null}>
+            <TermsGate />
         </Suspense>
         {/* `relative` is the anchor LegalFooter pins itself to: the bottom of
             the page, whether that is the end of a long scroll or the bottom

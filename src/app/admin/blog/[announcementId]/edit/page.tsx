@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { AnnouncementForm } from "@/app/features/announcements/components/AnnouncementForm";
 import { getAnnouncement } from "@/app/features/announcements/db/announcements";
+import { ArticleEmailStatus } from "@/app/features/blogEmails/components/ArticleEmailStatus";
+import { getArticleEmailedAt } from "@/app/features/blogEmails/db/articleEmails";
 import { getBlogCategories } from "@/app/features/announcements/db/blogCategories";
 import { getPublicProductLinks } from "@/app/features/products/db/products";
 import { requireAdmin } from "@/app/features/users/actions/currentUser";
@@ -14,10 +16,11 @@ export default async function EditBlogArticlePage({
 }) {
     await requireAdmin();
     const { announcementId } = await params;
-    const [announcement, categories, courses] = await Promise.all([
+    const [announcement, categories, courses, emailedAt] = await Promise.all([
         getAnnouncement(announcementId),
         getBlogCategories(),
         getPublicProductLinks(),
+        getArticleEmailedAt(announcementId),
     ]);
 
     if (announcement == null) return notFound();
@@ -29,6 +32,12 @@ export default async function EditBlogArticlePage({
     return (
         <div className="container my-6">
             <PageHeader title={`Editar ${announcement.name}`} />
+            {announcement.status === "public" && (
+                <ArticleEmailStatus
+                    id={announcement.id}
+                    emailedOn={emailedAt ? formatDate(emailedAt) : null}
+                />
+            )}
             <AnnouncementForm
                 announcement={{
                     ...rest,

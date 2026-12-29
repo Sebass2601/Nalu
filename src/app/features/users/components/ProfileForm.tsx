@@ -7,6 +7,7 @@ import {
     updateProfile,
     type ProfileState,
 } from "../actions/profile"
+import { BlogEmailsSwitch } from "../../blogEmails/components/BlogEmailsSwitch"
 import { PasswordInput } from "@/components/ui/PasswordInput"
 import { useForgetOnLeave } from "@/components/ui/useForgetOnLeave"
 import { ProfileAvatarField } from "./ProfileAvatarField"
@@ -23,15 +24,22 @@ export function ProfileForm({
     email,
     image,
     hasPassword,
+    blogEmails,
+    emailConfirmed,
 }: {
     name: string
     email: string
     image: string | null
     hasPassword: boolean
+    blogEmails: boolean
+    emailConfirmed: boolean
 }) {
     return (
         <div className="flex flex-col gap-6">
             <IdentitySection name={name} image={image} />
+            <Section title="Correos del blog">
+                <BlogEmailsSwitch enabled={blogEmails} emailConfirmed={emailConfirmed} />
+            </Section>
 
             {/* A Google account has no password, so there is nothing to check a
                 change against — and its email is whatever Google says it is.

@@ -63,6 +63,12 @@ export const env = createEnv ({
         // this variable (see src/lib/email.ts).
         RESEND_API_KEY: z.string().startsWith("re_").optional(),
 
+        // Mails new blog articles to their subscribers (Resend Broadcasts). A
+        // second key because contacts and broadcasts need "full access", while
+        // the one above stays limited to sending. Optional for the same reason:
+        // without it, articles are published and simply not mailed.
+        RESEND_BROADCAST_API_KEY: z.string().startsWith("re_").optional(),
+
         // The site's public address, e.g. https://naluescuela.com. Auth.js
         // already requires it (see the long note in src/auth.ts); declaring it
         // here lets the reset email reuse the same value for its link.

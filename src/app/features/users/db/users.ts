@@ -24,14 +24,16 @@ export async function getProfileUser(userId: string) {
             email: true,
             image: true,
             password: true,
+            emailVerified: true,
+            blogEmails: true,
         },
         where: and(eq(UserTable.id, userId), isNull(UserTable.deletedAt)),
     });
 
     if (user == null) return null;
 
-    const { password, ...rest } = user;
-    return { ...rest, hasPassword: password != null };
+    const { password, emailVerified, ...rest } = user;
+    return { ...rest, hasPassword: password != null, emailConfirmed: emailVerified != null };
 }
 
 // Writes a user's own photo and name, and cleans up the photo it replaced.

@@ -19,7 +19,10 @@ export type SignUpState = {
         name?: string[];
         email?: string[];
         password?: string[];
+        terms?: string[];
     };
+    // Handed back so the box stays as the person left it after an error.
+    blogEmails?: boolean;
 };
 
 // Signature required by useActionState: (previousState, formData) => newState.
@@ -32,27 +35,38 @@ export async function signUp(
         name: formData.get("name"),
         email: formData.get("email"),
         password: formData.get("password"),
+        terms: formData.get("terms"),
+        blogEmails: formData.get("blogEmails"),
     });
 
     if (!parsed.success) {
         // Turn zod's error into simple { fieldName: [messages] } for the form.
-        return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+        return {
+            fieldErrors: z.flattenError(parsed.error).fieldErrors,
+            blogEmails: formData.get("blogEmails") === "on",
+        };
     }
 
-    const { name, email, password } = parsed.data;
+    const { name, email, password, blogEmails } = parsed.data;
 
     const existing = await db.query.UserTable.findFirst({
         where: sql`lower(${UserTable.email}) = ${email}`,
     });
     if (existing) {
-        return { error: "Ya hay una cuenta con este email." };
+        return { error: "Ya hay una cuenta con este email.", blogEmails };
     }
 
     const hashedPassword = await hash(password, 12);
 
     const [created] = await db
         .insert(UserTable)
-        .values({ name, email, password: hashedPassword })
+        .values({
+            name,
+            email,
+            password: hashedPassword,
+            termsAcceptedAt: new Date(),
+            blogEmails,
+        })
         .returning({ id: UserTable.id });
 
     // "Confirm your email", sent once the response is on its way so the new

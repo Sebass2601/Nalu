@@ -197,7 +197,8 @@ export function AnnouncementForm({
                                 </Select>
                                 <FormDescription>
                                     Solo los artículos públicos aparecen en el blog y en el
-                                    mapa del sitio para Google.
+                                    mapa del sitio para Google. La primera vez que lo haces
+                                    público, se envía por correo a los suscriptores del blog.
                                 </FormDescription>
                                 <FormMessage />
                             </FormItem>

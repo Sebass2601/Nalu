@@ -30,6 +30,7 @@ const getCurrentDatabaseUser = cache(async () => {
             image: true,
             role: true,
             emailVerified: true,
+            termsAcceptedAt: true,
             createdAt: true,
             updatedAt: true,
         },

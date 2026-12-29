@@ -134,7 +134,7 @@ export async function updateAnnouncement(
             .set({ ...data, ...(publishedAt ? { publishedAt } : {}) })
             .where(eq(AnnouncementTable.id, id))
             .returning();
-        return row;
+        return { ...row, firstPublished: publishedAt != null };
     });
 
     if (updatedAnnouncement == null) {
